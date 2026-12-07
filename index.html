@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Potato AI</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background-color: #f4f4f5; height: 100dvh; width: 100vw; display: flex; flex-direction: column; overflow: hidden; }
+    .chat-header { background: #18181b; color: #ffffff; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .header-logo { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; }
+    .header-titles { display: flex; flex-direction: column; }
+    .header-title-row { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 1.05rem; }
+    .status-dot { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; }
+    .header-slogan { font-size: 0.78rem; color: #a1a1aa; }
+    .clear-btn { background: rgba(255,255,255,0.12); border: none; color: #e4e4e7; padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; }
+    .clear-btn:hover { background: rgba(255,255,255,0.22); }
+
+    .chat-messages { flex: 1; overflow-y: auto; padding: 20px 16px; display: flex; flex-direction: column; align-items: center; }
+    .messages-wrapper { width: 100%; max-width: 820px; display: flex; flex-direction: column; gap: 16px; }
+    .message { max-width: 85%; padding: 12px 16px; border-radius: 14px; font-size: 0.96rem; line-height: 1.55; word-wrap: break-word; }
+    .bot-message { background: #ffffff; color: #18181b; align-self: flex-start; border-bottom-left-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+    .user-message { background: #2563eb; color: #ffffff; align-self: flex-end; border-bottom-right-radius: 4px; white-space: pre-wrap; }
+    .error-message { background: #fee2e2; color: #991b1b; align-self: flex-start; font-size: 0.88rem; }
+    .msg-images-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+    .msg-images-grid img { max-width: 240px; max-height: 240px; border-radius: 8px; object-fit: cover; }
+
+    .bot-message h1, .bot-message h2, .bot-message h3 { margin: 10px 0 6px 0; font-size: 1.08rem; color: #09090b; }
+    .bot-message h1:first-child, .bot-message h2:first-child, .bot-message h3:first-child { margin-top: 0; }
+    .bot-message p { margin-bottom: 8px; }
+    .bot-message p:last-child { margin-bottom: 0; }
+    .bot-message ul { margin: 6px 0 10px 20px; }
+    .bot-message li { margin-bottom: 4px; }
+    .bot-message code { background: #f4f4f5; padding: 2px 5px; border-radius: 4px; font-family: monospace; font-size: 0.9em; color: #be123c; }
+    .bot-message pre { background: #18181b; color: #f4f4f5; padding: 12px; border-radius: 8px; overflow-x: auto; margin: 8px 0; }
+    .bot-message pre code { background: transparent; color: inherit; padding: 0; }
+
+    .file-card { display: flex; align-items: center; justify-content: space-between; background: #f4f4f5; border: 1px solid #d4d4d8; padding: 10px 14px; border-radius: 10px; margin-top: 10px; gap: 12px; }
+    .file-info { font-size: 0.88rem; font-weight: 600; color: #18181b; }
+    .download-btn { background: #16a34a; color: #ffffff; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 0.84rem; font-weight: 600; }
+    .download-btn:hover { background: #15803d; }
+
+    .bottom-area { background: #ffffff; border-top: 1px solid #e4e4e7; padding: 12px 16px; display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
+    .bottom-wrapper { width: 100%; max-width: 820px; display: flex; flex-direction: column; gap: 8px; }
+    .preview-strip { display: none; flex-wrap: wrap; gap: 10px; padding: 8px; background: #f4f4f5; border-radius: 10px; border: 1px solid #e4e4e7; }
+    .preview-strip.active { display: flex; }
+    .preview-item { position: relative; width: 64px; height: 64px; }
+    .preview-item img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; border: 1px solid #d4d4d8; }
+    .preview-remove { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; background: #ef4444; color: #fff; border: none; font-size: 12px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+    .chat-input-row { display: flex; gap: 8px; align-items: center; width: 100%; }
+    .attach-wrapper { position: relative; width: 42px; height: 42px; flex-shrink: 0; }
+    .attach-btn { width: 100%; height: 100%; background: #f4f4f5; border: 1px solid #d4d4d8; color: #3f3f46; border-radius: 50%; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+    .attach-wrapper input[type="file"] { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .chat-input-row input[type="text"] { flex: 1; padding: 11px 16px; border: 1px solid #d4d4d8; border-radius: 22px; outline: none; font-size: 0.96rem; }
+    .chat-input-row input[type="text"]:focus { border-color: #2563eb; }
+    .send-btn { background: #2563eb; color: #ffffff; border: none; padding: 11px 20px; border-radius: 22px; cursor: pointer; font-weight: 600; font-size: 0.95rem; flex-shrink: 0; }
+    .send-btn:hover { background: #1d4ed8; }
+    .send-btn:disabled { background: #a1a1aa; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+<div class="chat-header">
+  <div class="header-left">
+    <img src="logo.png" alt="Logo" class="header-logo" onerror="this.style.display='none'">
+    <div class="header-titles">
+      <div class="header-title-row">
+        <div class="status-dot"></div>
+        <span>Potato AI</span>
+      </div>
+      <span class="header-slogan">A dúvida vai, a resposta sai. Potato AI.</span>
+    </div>
+  </div>
+  <button type="button" class="clear-btn" onclick="clearChat()">Nova conversa</button>
+</div>
+
+<div class="chat-messages" id="chatMessages">
+  <div class="messages-wrapper" id="messagesWrapper">
+    <div class="message bot-message">A dúvida vai, a resposta sai. Potato AI. Como posso ajudar você hoje?</div>
+  </div>
+</div>
+
+<div class="bottom-area">
+  <div class="bottom-wrapper">
+    <div class="preview-strip" id="previewStrip"></div>
+    <div class="chat-input-row">
+      <div class="attach-wrapper" title="Adicionar imagens">
+        <div class="attach-btn">&#128206;</div>
+        <input type="file" id="imageInput" accept="image/*" multiple onchange="handleFileSelect(this)">
+      </div>
+      <input type="text" id="userInput" placeholder="Digite sua mensagem..." autocomplete="off" onkeypress="if(event.key==='Enter'){sendMessage();}">
+      <button type="button" class="send-btn" id="sendBtn" onclick="sendMessage()">Enviar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzvfDOjrfPN3HFKrCJn9yO3aWr3EtPaI4rmtAtcARbPVZjyNlJwuN-k43dGJP5nKcr9Ow/exec';
+  var chatHistory = [];
+  var pendingImages = [];
+
+  function renderPreviews() {
+    var strip = document.getElementById('previewStrip');
+    strip.innerHTML = '';
+    if (pendingImages.length === 0) {
+      strip.classList.remove('active');
+      return;
+    }
+    strip.classList.add('active');
+    for (var i = 0; i < pendingImages.length; i++) {
+      var item = document.createElement('div');
+      item.className = 'preview-item';
+      var img = document.createElement('img');
+      img.src = 'data:' + pendingImages[i].mimeType + ';base64,' + pendingImages[i].data;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'preview-remove';
+      btn.textContent = 'x';
+      btn.setAttribute('data-idx', i);
+      btn.onclick = function() {
+        var idx = parseInt(this.getAttribute('data-idx'), 10);
+        pendingImages.splice(idx, 1);
+        renderPreviews();
+      };
+      item.appendChild(img);
+      item.appendChild(btn);
+      strip.appendChild(item);
+    }
+  }
+
+  function addImageFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      var parts = ev.target.result.split(',');
+      pendingImages.push({ mimeType: file.type || 'image/png', data: parts[1] });
+      renderPreviews();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleFileSelect(input) {
+    if (input.files) {
+      for (var i = 0; i < input.files.length; i++) {
+        addImageFile(input.files[i]);
+      }
+    }
+    input.value = '';
+  }
+
+  document.addEventListener('paste', function(e) {
+    var items = (e.clipboardData || e.originalEvent.clipboardData).items;
+    if (!items) return;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].type.indexOf('image') !== -1) {
+        addImageFile(items[i].getAsFile());
+      }
+    }
+  });
+
+  function clearChat() {
+    chatHistory = [];
+    document.getElementById('messagesWrapper').innerHTML = '<div class="message bot-message">A dúvida vai, a resposta sai. Potato AI. Como posso ajudar?</div>';
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function formatMarkdown(text) {
+    var codeBlocks = [];
+    var safe = text.replace(/```([a-zA-Z0-9]*)\s*([\s\S]*?)```/g, function(m, lang, code) {
+      var id = codeBlocks.length;
+      codeBlocks.push('<pre><code>' + escapeHtml(code.trim()) + '</code></pre>');
+      return '___CODEBLOCK_' + id + '___';
+    });
+
+    safe = escapeHtml(safe);
+    safe = safe.replace(/^### (.*)$/gm, '<h3>$1</h3>');
+    safe = safe.replace(/^## (.*)$/gm, '<h2>$1</h2>');
+    safe = safe.replace(/^# (.*)$/gm, '<h1>$1</h1>');
+    safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    safe = safe.replace(/`([^`]+)`/g, '<code>$1</code>');
+    safe = safe.replace(/^\s*[-*]\s+(.*)$/gm, '<li>$1</li>');
+    safe = safe.replace(/(<li>.*<\/li>)/gs, '<ul>$1</ul>');
+    safe = safe.replace(/
+
+/g, '<br><br>');
+    safe = safe.replace(/
+/g, '<br>');
+
+    for (var i = 0; i < codeBlocks.length; i++) {
+      safe = safe.replace('___CODEBLOCK_' + i + '___', codeBlocks[i]);
+    }
+    return safe;
+  }
+
+  function triggerDownload(ext, filename, content) {
+    if (ext.toLowerCase() === 'pdf') {
+      var win = window.open('', '_blank');
+      win.document.write('<html><head><title>' + filename + '</title><style>body{font-family:Arial,sans-serif;padding:40px;line-height:1.6;}</style></head><body>' + content + '</body></html>');
+      win.document.close();
+      win.focus();
+      setTimeout(function() { win.print(); }, 400);
+      return;
+    }
+    var mime = 'text/plain;charset=utf-8';
+    if (ext.toLowerCase() === 'csv' || ext.toLowerCase() === 'xlsx') {
+      mime = 'text/csv;charset=utf-8';
+      content = '﻿' + content;
+    }
+    var blob = new Blob([content], { type: mime });
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  function renderBotContent(container, rawText, extraImages) {
+    container.innerHTML = '';
+    if (extraImages && extraImages.length > 0) {
+      var grid = document.createElement('div');
+      grid.className = 'msg-images-grid';
+      for (var i = 0; i < extraImages.length; i++) {
+        var img = document.createElement('img');
+        img.src = extraImages[i];
+        grid.appendChild(img);
+      }
+      container.appendChild(grid);
+    }
+
+    var fileRegex = /<<<FILE:([^:]+):([^>]+)>>>([\s\S]*?)<<<END_FILE>>>/g;
+    var files = [];
+    var cleanText = rawText.replace(fileRegex, function(m, ext, fname, body) {
+      files.push({ ext: ext.trim(), name: fname.trim(), content: body.trim() });
+      return '';
+    });
+
+    if (cleanText.trim()) {
+      var textDiv = document.createElement('div');
+      textDiv.innerHTML = formatMarkdown(cleanText.trim());
+      container.appendChild(textDiv);
+    }
+
+    for (var j = 0; j < files.length; j++) {
+      (function(f) {
+        var card = document.createElement('div');
+        card.className = 'file-card';
+        var info = document.createElement('div');
+        info.className = 'file-info';
+        info.textContent = 'Arquivo: ' + f.name;
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'download-btn';
+        btn.textContent = 'Baixar ' + f.ext.toUpperCase();
+        btn.onclick = function() { triggerDownload(f.ext, f.name, f.content); };
+        card.appendChild(info);
+        card.appendChild(btn);
+        container.appendChild(card);
+      })(files[j]);
+    }
+  }
+
+  function addMessage(text, type, imageUrls) {
+    var wrapper = document.getElementById('messagesWrapper');
+    var chatBox = document.getElementById('chatMessages');
+    var msgDiv = document.createElement('div');
+    msgDiv.className = 'message ' + (type === 'user' ? 'user-message' : (type === 'error' ? 'error-message' : 'bot-message'));
+
+    if (imageUrls && imageUrls.length > 0) {
+      var grid = document.createElement('div');
+      grid.className = 'msg-images-grid';
+      for (var i = 0; i < imageUrls.length; i++) {
+        var img = document.createElement('img');
+        img.src = imageUrls[i];
+        grid.appendChild(img);
+      }
+      msgDiv.appendChild(grid);
+    }
+
+    if (text) {
+      var tDiv = document.createElement('div');
+      tDiv.textContent = text;
+      msgDiv.appendChild(tDiv);
+    }
+
+    wrapper.appendChild(msgDiv);
+    chatBox.scrollTop = chatBox.scrollHeight;
+    return msgDiv;
+  }
+
+  function sendMessage() {
+    var input = document.getElementById('userInput');
+    var sendBtn = document.getElementById('sendBtn');
+    var chatBox = document.getElementById('chatMessages');
+    var text = input.value.trim();
+
+    if (!text && pendingImages.length === 0) return;
+
+    var previewUrls = [];
+    var parts = [];
+    if (text) parts.push({ text: text });
+
+    for (var i = 0; i < pendingImages.length; i++) {
+      previewUrls.push('data:' + pendingImages[i].mimeType + ';base64,' + pendingImages[i].data);
+      parts.push({ inlineData: { mimeType: pendingImages[i].mimeType, data: pendingImages[i].data } });
+    }
+
+    addMessage(text, 'user', previewUrls);
+    chatHistory.push({ role: 'user', parts: parts });
+
+    input.value = '';
+    pendingImages = [];
+    renderPreviews();
+    input.disabled = true;
+    sendBtn.disabled = true;
+
+    var loadingMsg = addMessage('Digitando...', 'bot', null);
+
+    fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ contents: chatHistory })
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      if (data.error) {
+        chatHistory.pop();
+        loadingMsg.remove();
+        addMessage('Erro: ' + (data.error.message || 'Falha na API'), 'error', null);
+        return;
+      }
+      var candidate = data.candidates && data.candidates[0];
+      if (!candidate || !candidate.content || !candidate.content.parts) {
+        chatHistory.pop();
+        loadingMsg.remove();
+        addMessage('Resposta inesperada: ' + JSON.stringify(data), 'error', null);
+        return;
+      }
+      var respParts = candidate.content.parts;
+      var fullText = '';
+      var respImages = [];
+      for (var k = 0; k < respParts.length; k++) {
+        if (respParts[k].text) fullText += respParts[k].text + '
+';
+        if (respParts[k].inlineData) {
+          respImages.push('data:' + respParts[k].inlineData.mimeType + ';base64,' + respParts[k].inlineData.data);
+        }
+      }
+      chatHistory.push({ role: 'model', parts: [{ text: fullText.trim() }] });
+      renderBotContent(loadingMsg, fullText.trim(), respImages);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    })
+    .catch(function(err) {
+      chatHistory.pop();
+      loadingMsg.remove();
+      addMessage('Erro de conexão: ' + err.message, 'error', null);
+    })
+    .finally(function() {
+      input.disabled = false;
+      sendBtn.disabled = false;
+      input.focus();
+    });
+  }
+</script>
+</body>
+</html>
