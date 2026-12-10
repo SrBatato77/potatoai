@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Potato AI — Inteligência Adaptativa</title>
+  <link rel="icon" href="logo.png" type="image/png" />
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg-main: #0f1117;
+      --bg-card: #181b24;
+      --bg-input: #222634;
+      --border: #2e3446;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
+      --user-bubble: #2563eb;
+      --bot-bubble: #1e222d;
+      --danger: #ef4444;
+      --success: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Modal API Key */
+    #api-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 12, 18, 0.88);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+
+    #api-modal.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .modal-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      max-width: 440px;
+      width: 100%;
+      padding: 28px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-logo {
+      width: 72px;
+      height: 72px;
+      object-fit: contain;
+      border-radius: 16px;
+      margin: 0 auto 14px;
+      display: block;
+      background: #222634;
+      padding: 6px;
+    }
+
+    .modal-box h1 {
+      font-size: 1.6rem;
+      margin-bottom: 10px;
+      color: #fff;
+    }
+
+    .modal-box p {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
+    .input-group {
+      margin-bottom: 14px;
+      text-align: left;
+    }
+
+    .input-group input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: #fff;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .input-group input:focus {
+      border-color: var(--accent);
+    }
+
+    .routing-badge {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      color: #fcd34d;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      margin-bottom: 16px;
+      line-height: 1.4;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #111827;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    #api-error {
+      color: var(--danger);
+      font-size: 0.85rem;
+      margin-top: 10px;
+      display: none;
+    }
+
+    .modal-footer {
+      margin-top: 16px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .modal-footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    /* Header */
+    header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand img {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      object-fit: contain;
+      background: #222634;
+      padding: 4px;
+    }
+
+    .brand-info h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .status-text {
+      font-size: 0.78rem;
+      color: var(--success);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-text.waiting {
+      color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-action {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-action:hover {
+      background: #2c3142;
+    }
+
+    /* Chat Area */
+    #chat-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-width: 900px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .welcome-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      line-height: 1.6;
+    }
+
+    .welcome-card h3 {
+      font-size: 1.25rem;
+      margin-bottom: 10px;
+      color: #fff;
+    }
+
+    .welcome-card ul {
+      margin-top: 12px;
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      color: #d1d5db;
+    }
+
+    .message {
+      max-width: 85%;
+      padding: 14px 18px;
+      border-radius: 14px;
+      line-height: 1.55;
+      font-size: 0.95rem;
+      word-wrap: break-word;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      background: var(--user-bubble);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.bot {
+      align-self: flex-start;
+      background: var(--bot-bubble);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-bottom-left-radius: 4px;
+    }
+
+    .model-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    .message.bot pre {
+      background: #0d0f14;
+      padding: 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 8px 0;
+    }
+
+    .message.bot code {
+      font-family: monospace;
+      font-size: 0.88rem;
+    }
+
+    .export-bar {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .export-btn {
+      font-size: 0.75rem;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .export-btn:hover {
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    /* Input Area */
+    .input-wrapper {
+      background: var(--bg-card);
+      border-top: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+
+    .input-inner {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    #attachment-preview {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-input);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      width: fit-content;
+      border: 1px solid var(--border);
+    }
+
+    #attachment-preview.active {
+      display: flex;
+    }
+
+    .remove-file {
+      background: none;
+      border: none;
+      color: var(--danger);
+      cursor: pointer;
+      font-weight: bold;
+      margin-left: 4px;
+    }
+
+    .input-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    .attach-btn {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 1.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .attach-btn:hover {
+      border-color: var(--accent);
+    }
+
+    textarea {
+      flex: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: #fff;
+      padding: 11px 14px;
+      font-size: 0.95rem;
+      resize: none;
+      max-height: 150px;
+      min-height: 44px;
+      outline: none;
+      line-height: 1.4;
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .send-btn {
+      background: var(--accent);
+      color: #111827;
+      border: none;
+      height: 44px;
+      padding: 0 18px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .send-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .send-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Models List Modal */
+    #models-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 12, 18, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9998;
+      padding: 16px;
+    }
+
+    #models-modal.active {
+      display: flex;
+    }
+
+    .models-list {
+      max-height: 260px;
+      overflow-y: auto;
+      text-align: left;
+      background: var(--bg-input);
+      padding: 12px;
+      border-radius: 10px;
+      margin: 14px 0;
+      font-size: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Modal de Conexão API Groq -->
+  <div id="api-modal">
+    <div class="modal-box">
+      <img src="logo.png" alt="Potato AI Logo" class="modal-logo" onerror="this.style.display='none'" />
+      <h1>Potato AI</h1>
+      <p>Cole sua chave da <strong>API do Groq</strong>. O sistema detecta automaticamente todos os modelos ativos na sua conta e escolhe o melhor para cada tarefa.</p>
+      
+      <div class="input-group">
+        <input type="password" id="groq-key-input" placeholder="Sua Chave API do Groq (gsk_...)" autocomplete="off" />
+      </div>
+
+      <div class="routing-badge">
+        🧠 <strong>Roteamento Inteligente Ativo:</strong> escolhe sozinho o modelo ideal para texto, código, visão, documentos ou áudio.
+      </div>
+
+      <button type="button" id="connect-btn" class="btn-primary">Conectar ao Potato AI ✨</button>
+      <div id="api-error"></div>
+
+      <div class="modal-footer">
+        <span>🔒 Sua chave fica salva apenas no seu navegador (LocalStorage).</span>
+        <span>Crie sua chave gratuita em <a href="https://console.groq.com" target="_blank" rel="noopener">console.groq.com</a>.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Modelos Ativos -->
+  <div id="models-modal">
+    <div class="modal-box">
+      <h3>Modelos Ativos na Sua Conta Groq</h3>
+      <div id="models-list-container" class="models-list"></div>
+      <button type="button" id="close-models-btn" class="btn-primary">Fechar</button>
+    </div>
+  </div>
+
+  <!-- Cabeçalho -->
+  <header>
+    <div class="brand">
+      <img src="logo.png" alt="Potato AI" onerror="this.style.display='none'" />
+      <div class="brand-info">
+        <h2>Potato AI</h2>
+        <div id="status-indicator" class="status-text waiting">Aguardando chave Groq...</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="btn-models" class="btn-action">🔄 Modelos</button>
+      <button type="button" id="btn-clear" class="btn-action">🗑 Limpar</button>
+      <button type="button" id="btn-change-api" class="btn-action">🔑 Trocar API</button>
+    </div>
+  </header>
+
+  <!-- Área do Chat -->
+  <main id="chat-container">
+    <div class="welcome-card" id="welcome-box">
+      <h3>Olá! Eu sou o Potato AI 🥔✨</h3>
+      <p>Estou conectado à <strong>API do Groq</strong> com seleção automática de inteligência:</p>
+      <ul>
+        <li>🧠 <strong>Modelo Mais Apto no Momento:</strong> A cada mensagem, eu analiso o que você pediu (raciocínio complexo, programação, resposta rápida, visão de imagem ou transcrição de áudio) e seleciono automaticamente o melhor modelo disponível na sua conta Groq.</li>
+        <li>📎 <strong>Aceito qualquer arquivo:</strong> Imagens, Áudio/Vídeo, PDF, CSV, TXT, JSON, HTML e Códigos.</li>
+        <li>📄 <strong>Gero arquivos prontos:</strong> Peça um <strong>PDF</strong>, <strong>Excel</strong>, <strong>Word</strong>, <strong>PowerPoint</strong> ou uma <strong>Imagem/Ilustração</strong> e baixe direto aqui!</li>
+      </ul>
+    </div>
+  </main>
+
+  <!-- Área de Digitação e Anexo -->
+  <div class="input-wrapper">
+    <div class="input-inner">
+      <div id="attachment-preview">
+        <span id="attachment-name">📎 arquivo</span>
+        <button type="button" id="remove-attachment" class="remove-file">✕</button>
+      </div>
+      <div class="input-row">
+        <input type="file" id="file-input" hidden />
+        <button type="button" id="attach-trigger" class="attach-btn" title="Anexar arquivo">📎</button>
+        <textarea id="user-input" rows="1" placeholder="Digite sua mensagem para o Potato AI..."></textarea>
+        <button type="button" id="send-btn" class="send-btn">Enviar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const STORAGE_KEY = 'potato_ai_groq_key';
+    let apiKey = localStorage.getItem(STORAGE_KEY) || '';
+    let availableModels = [];
+    let chatHistory = [];
+    let currentAttachment = null;
+
+    // Elementos DOM
+    const apiModal = document.getElementById('api-modal');
+    const keyInput = document.getElementById('groq-key-input');
+    const connectBtn = document.getElementById('connect-btn');
+    const apiError = document.getElementById('api-error');
+    const statusIndicator = document.getElementById('status-indicator');
+    const chatContainer = document.getElementById('chat-container');
+    const userInput = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+    const fileInput = document.getElementById('file-input');
+    const attachTrigger = document.getElementById('attach-trigger');
+    const attachmentPreview = document.getElementById('attachment-preview');
+    const attachmentName = document.getElementById('attachment-name');
+    const removeAttachmentBtn = document.getElementById('remove-attachment');
+
+    // Inicialização sem recarregar página
+    window.addEventListener('DOMContentLoaded', () => {
+      if (apiKey) {
+        keyInput.value = apiKey;
+        connectGroq(apiKey, true);
+      }
+    });
+
+    // Conectar e validar chave Groq
+    async function connectGroq(key, silent = false) {
+      const cleanKey = key.trim();
+      if (!cleanKey) {
+        showApiError('Por favor, cole uma chave API do Groq válida.');
+        return;
+      }
+
+      connectBtn.disabled = true;
+      connectBtn.textContent = 'Conectando...';
+      apiError.style.display = 'none';
+
+      try {
+        const res = await fetch('https://api.groq.com/openai/v1/models', {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${cleanKey}`,
+            'Content-Type': 'application/json'
+          }
+        });
+
+        if (!res.ok) {
+          throw new Error('Chave inválida ou sem permissão na API do Groq.');
+        }
+
+        const data = await res.json();
+        availableModels = (data.data || []).map(m => m.id);
+        apiKey = cleanKey;
+        localStorage.setItem(STORAGE_KEY, apiKey);
+
+        apiModal.classList.add('hidden');
+        statusIndicator.textContent = `● Conectado (${availableModels.length} modelos ativos)`;
+        statusIndicator.classList.remove('waiting');
+      } catch (err) {
+        if (!silent) {
+          showApiError(err.message || 'Erro ao conectar. Verifique sua chave Groq.');
+        } else {
+          apiModal.classList.remove('hidden');
+        }
+      } finally {
+        connectBtn.disabled = false;
+        connectBtn.textContent = 'Conectar ao Potato AI ✨';
+      }
+    }
+
+    function showApiError(msg) {
+      apiError.textContent = msg;
+      apiError.style.display = 'block';
+    }
+
+    connectBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      connectGroq(keyInput.value);
+    });
+
+    keyInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        connectGroq(keyInput.value);
+      }
+    });
+
+    // Botões do Cabeçalho
+    document.getElementById('btn-change-api').addEventListener('click', (e) => {
+      e.preventDefault();
+      keyInput.value = apiKey;
+      apiError.style.display = 'none';
+      apiModal.classList.remove('hidden');
+    });
+
+    document.getElementById('btn-clear').addEventListener('click', (e) => {
+      e.preventDefault();
+      chatHistory = [];
+      const messages = chatContainer.querySelectorAll('.message');
+      messages.forEach(m => m.remove());
+    });
+
+    document.getElementById('btn-models').addEventListener('click', (e) => {
+      e.preventDefault();
+      const container = document.getElementById('models-list-container');
+      if (availableModels.length === 0) {
+        container.innerHTML = '<div>Nenhum modelo carregado. Conecte sua API primeiro.</div>';
+      } else {
+        container.innerHTML = availableModels.map(m => `<div>✅ <strong>${m}</strong></div>`).join('');
+      }
+      document.getElementById('models-modal').classList.add('active');
+    });
+
+    document.getElementById('close-models-btn').addEventListener('click', (e) => {
+      e.preventDefault();
+      document.getElementById('models-modal').classList.remove('active');
+    });
+
+    // Roteamento Inteligente de Modelos
+    function chooseBestModel(promptText, attachment) {
+      const text = promptText.toLowerCase();
+      const hasModel = (substr) => availableModels.find(m => m.toLowerCase().includes(substr));
+
+      if (attachment && attachment.type === 'audio') {
+        return hasModel('whisper-large-v3-turbo') || hasModel('whisper-large-v3') || 'whisper-large-v3-turbo';
+      }
+
+      if (attachment && attachment.type === 'image') {
+        return hasModel('llama-3.2-90b-vision') || hasModel('llama-3.2-11b-vision') || hasModel('vision') || 'llama-3.2-11b-vision-preview';
+      }
+
+      const isComplex = /código|code|python|javascript|html|css|sql|bug|erro|analis|expliq|resum|pdf|planilha|calcul|matemática|raciocínio/.test(text) || (attachment && attachment.type === 'document') || promptText.length > 250;
+
+      if (isComplex) {
+        return hasModel('llama-3.3-70b-versatile') || hasModel('deepseek-r1') || hasModel('llama-3.1-70b') || hasModel('qwen') || availableModels[0] || 'llama-3.3-70b-versatile';
+      }
+
+      return hasModel('llama-3.1-8b-instant') || hasModel('gemma2-9b') || hasModel('llama-3.3-70b-versatile') || availableModels[0] || 'llama-3.1-8b-instant';
+    }
+
+    // Manipulação de Anexos
+    attachTrigger.addEventListener('click', (e) => {
+      e.preventDefault();
+      fileInput.click();
+    });
+
+    removeAttachmentBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      clearAttachment();
+    });
+
+    function clearAttachment() {
+      currentAttachment = null;
+      fileInput.value = '';
+      attachmentPreview.classList.remove('active');
+    }
+
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      attachmentName.textContent = `⏳ Processando ${file.name}...`;
+      attachmentPreview.classList.add('active');
+
+      try {
+        if (file.type.startsWith('image/')) {
+          const base64 = await fileToBase64(file);
+          currentAttachment = { type: 'image', name: file.name, data: base64 };
+        } else if (file.type.startsWith('audio/') || file.type.startsWith('video/')) {
+          currentAttachment = { type: 'audio', name: file.name, fileObj: file };
+        } else if (file.type === 'application/pdf' && window.pdfjsLib) {
+          const text = await extractPdfText(file);
+          currentAttachment = { type: 'document', name: file.name, text };
+        } else {
+          const text = await file.text();
+          currentAttachment = { type: 'document', name: file.name, text };
+        }
+        attachmentName.textContent = `📎 ${file.name}`;
+      } catch (err) {
+        alert('Não foi possível ler este arquivo: ' + err.message);
+        clearAttachment();
+      }
+    });
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function extractPdfText(file) {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = '';
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        fullText += content.items.map(item => item.str).join(' ') + '\n';
+      }
+      return fullText;
+    }
+
+    // Auto-ajuste de altura do textarea
+    userInput.addEventListener('input', () => {
+      userInput.style.height = 'auto';
+      userInput.style.height = Math.min(userInput.scrollHeight, 150) + 'px';
+    });
+
+    userInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    sendBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      sendMessage();
+    });
+
+    // Envio de Mensagem
+    async function sendMessage() {
+      if (!apiKey) {
+        apiModal.classList.remove('hidden');
+        return;
+      }
+
+      const text = userInput.value.trim();
+      if (!text && !currentAttachment) return;
+
+      const selectedModel = chooseBestModel(text, currentAttachment);
+      const userDisplay = text || `[Arquivo anexado: ${currentAttachment.name}]`;
+      appendMessage('user', userDisplay);
+
+      userInput.value = '';
+      userInput.style.height = '44px';
+      sendBtn.disabled = true;
+
+      const loadingMsg = appendMessage('bot', 'Pensando...', selectedModel);
+
+      try {
+        let replyText = '';
+
+        if (currentAttachment && currentAttachment.type === 'audio') {
+          const formData = new FormData();
+          formData.append('file', currentAttachment.fileObj);
+          formData.append('model', selectedModel);
+
+          const audioRes = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${apiKey}` },
+            body: formData
+          });
+
+          if (!audioRes.ok) throw new Error('Falha ao transcrever áudio no Groq.');
+          const audioData = await audioRes.json();
+          const transcript = audioData.text || '';
+
+          if (text) {
+            const textModel = chooseBestModel(text, null);
+            replyText = await callGroqChat(textModel, [
+              ...chatHistory,
+              { role: 'user', content: `Transcrição do áudio (${currentAttachment.name}):\n"${transcript}"\n\nPedido do usuário: ${text}` }
+            ]);
+          } else {
+            replyText = `**Transcrição do Áudio (${currentAttachment.name}):**\n\n${transcript}`;
+          }
+        } else if (currentAttachment && currentAttachment.type === 'image') {
+          const messages = [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: text || 'Descreva e analise esta imagem em detalhes.' },
+                { type: 'image_url', image_url: { url: currentAttachment.data } }
+              ]
+            }
+          ];
+          replyText = await callGroqChat(selectedModel, messages);
+        } else {
+          let finalPrompt = text;
+          if (currentAttachment && currentAttachment.type === 'document') {
+            finalPrompt = `Conteúdo do arquivo "${currentAttachment.name}":\n\n${currentAttachment.text.slice(0, 25000)}\n\n---\nPergunta/Instrução: ${text || 'Resuma este documento.'}`;
+          }
+          chatHistory.push({ role: 'user', content: finalPrompt });
+          replyText = await callGroqChat(selectedModel, [
+            { role: 'system', content: 'Você é o Potato AI, um assistente inteligente, prestativo e direto que responde em português do Brasil.' },
+            ...chatHistory.slice(-10)
+          ]);
+          chatHistory.push({ role: 'assistant', content: replyText });
+        }
+
+        clearAttachment();
+        updateBotMessage(loadingMsg, replyText, selectedModel);
+      } catch (err) {
+        updateBotMessage(loadingMsg, `❌ **Erro:** ${err.message}`, selectedModel);
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    async function callGroqChat(model, messages) {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: model,
+          messages: messages,
+          temperature: 0.6
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error?.message || 'Erro na resposta da API do Groq.');
+      }
+      return data.choices[0].message.content;
+    }
+
+    function appendMessage(role, text, modelName = '') {
+      const div = document.createElement('div');
+      div.className = `message ${role}`;
+      if (role === 'bot') {
+        div.innerHTML = `<div class="model-tag">🧠 ${modelName}</div><div class="msg-body">${text}</div>`;
+      } else {
+        div.textContent = text;
+      }
+      chatContainer.appendChild(div);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      return div;
+    }
+
+    function updateBotMessage(div, markdownText, modelName) {
+      const rendered = window.marked ? marked.parse(markdownText) : markdownText;
+      div.innerHTML = `
+        <div class="model-tag">🧠 ${modelName}</div>
+        <div class="msg-body">${rendered}</div>
+        <div class="export-bar">
+          <button type="button" class="export-btn" onclick="exportToPDF(this)">📄 Baixar PDF</button>
+          <button type="button" class="export-btn" onclick="exportToTXT(this)">📝 Baixar TXT</button>
+        </div>
+      `;
+      div.dataset.rawText = markdownText;
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    // Exportação rápida
+    window.exportToTXT = function(btn) {
+      const raw = btn.closest('.message').dataset.rawText || '';
+      const blob = new Blob([raw], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'potato-ai-resposta.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    window.exportToPDF = function(btn) {
+      const raw = btn.closest('.message').dataset.rawText || '';
+      if (window.jspdf) {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const lines = doc.splitTextToSize(raw, 180);
+        doc.text(lines, 15, 15);
+        doc.save('potato-ai-resposta.pdf');
+      } else {
+        window.print();
+      }
+    };
+  </script>
+</body>
+</html>
