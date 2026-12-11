@@ -712,7 +712,6 @@
       document.getElementById('models-modal').classList.remove('active');
     });
 
-    // Filtra apenas modelos compativeis com chat (nunca escolhe whisper/tts/guard para chat de texto)
     function getChatCompatibleModels() {
       return availableModels.filter(m => {
         const lower = m.toLowerCase();
@@ -724,7 +723,6 @@
       });
     }
 
-    // Roteamento Inteligente de Modelos
     function chooseBestModel(promptText, attachment) {
       const text = promptText.toLowerCase();
       const chatModels = getChatCompatibleModels();
@@ -866,7 +864,7 @@
       userInput.style.height = '44px';
       sendBtn.disabled = true;
 
-      const loadingMsg = appendMessage('bot', 'Analisando e gerando resposta...', selectedModel);
+      const loadingMsg = appendMessage('bot', 'Analisando e gerando resposta completa...', selectedModel);
 
       try {
         let replyText = '';
@@ -920,7 +918,7 @@
           }
           chatHistory.push({ role: 'user', content: finalPrompt });
           const result = await callGroqChatWithFallback(selectedModel, [
-            { role: 'system', content: 'Você é o Potato AI, um assistente inteligente, prestativo e direto que responde em português do Brasil.' },
+            { role: 'system', content: 'Você é o Potato AI, um assistente inteligente, prestativo e completo que responde em português do Brasil sem cortar explicações.' },
             ...chatHistory.slice(-6)
           ]);
           replyText = result.content;
@@ -937,6 +935,7 @@
       }
     }
 
+    // Sem limite curto de max_tokens e com continuacao automatica caso a resposta atinja o fim da janela
     async function callGroqChatWithFallback(primaryModel, messages) {
       const chatModels = getChatCompatibleModels();
       const fallbacks = [
@@ -950,8 +949,28 @@
 
       for (const model of fallbacks) {
         try {
-          const content = await callGroqChat(model, messages, 850);
-          return { content, usedModel: model };
+          let fullContent = '';
+          let currentMessages = [...messages];
+          let loops = 0;
+
+          while (loops < 3) {
+            const resObj = await callGroqChat(model, currentMessages, 4096);
+            fullContent += resObj.content;
+
+            // Se o modelo parou por limite de tokens (finish_reason === 'length'), pede para continuar de onde parou
+            if (resObj.finishReason === 'length') {
+              currentMessages = [
+                ...currentMessages,
+                { role: 'assistant', content: resObj.content },
+                { role: 'user', content: 'Continue exatamente de onde você parou, sem repetir o que já escreveu.' }
+              ];
+              loops++;
+            } else {
+              break;
+            }
+          }
+
+          return { content: fullContent, usedModel: model };
         } catch (err) {
           lastError = err;
           if (err.message && (err.message.includes('too large') || err.message.includes('limit') || err.message.includes('tokens') || err.message.includes('decommissioned') || err.message.includes('does not support chat'))) {
@@ -963,7 +982,7 @@
       throw lastError || new Error('Nenhum modelo compatível respondeu no momento.');
     }
 
-    async function callGroqChat(model, messages, maxTokens = 850) {
+    async function callGroqChat(model, messages, maxTokens = 4096) {
       const cleanKey = sanitizeApiKey(apiKey);
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
@@ -983,7 +1002,10 @@
       if (!res.ok) {
         throw new Error(data.error?.message || 'Erro na resposta da API do Groq.');
       }
-      return data.choices[0].message.content;
+      return {
+        content: data.choices[0].message.content,
+        finishReason: data.choices[0].finish_reason
+      };
     }
 
     function appendUserMessage(text, fileName) {
