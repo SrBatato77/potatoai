@@ -154,6 +154,7 @@
       font-size: 0.85rem;
       margin-top: 10px;
       display: none;
+      word-break: break-word;
     }
 
     .modal-footer {
@@ -481,7 +482,7 @@
 </head>
 <body>
 
-  <!-- Modal de Conexão API Groq -->
+  <!-- Modal de Conexao API Groq -->
   <div id="api-modal">
     <div class="modal-box">
       <img src="logo.png" alt="Potato AI Logo" class="modal-logo" onerror="this.style.display='none'" />
@@ -515,7 +516,7 @@
     </div>
   </div>
 
-  <!-- Cabeçalho -->
+  <!-- Cabecalho -->
   <header>
     <div class="brand">
       <img src="logo.png" alt="Potato AI" onerror="this.style.display='none'" />
@@ -531,7 +532,7 @@
     </div>
   </header>
 
-  <!-- Área do Chat -->
+  <!-- Area do Chat -->
   <main id="chat-container">
     <div class="welcome-card" id="welcome-box">
       <h3>Olá! Eu sou o Potato AI 🥔✨</h3>
@@ -544,7 +545,7 @@
     </div>
   </main>
 
-  <!-- Área de Digitação e Anexo -->
+  <!-- Area de Digitacao e Anexo -->
   <div class="input-wrapper">
     <div class="input-inner">
       <div id="attachment-preview">
@@ -566,7 +567,16 @@
     }
 
     const STORAGE_KEY = 'potato_ai_groq_key';
-    let apiKey = localStorage.getItem(STORAGE_KEY) || '';
+
+    // Sanitiza a chave removendo caracteres invisiveis, espacos, quebras de linha e non-ASCII
+    function sanitizeApiKey(rawKey) {
+      if (!rawKey) return '';
+      return String(rawKey)
+        .replace(/[^!-~]/g, '')
+        .trim();
+    }
+
+    let apiKey = sanitizeApiKey(localStorage.getItem(STORAGE_KEY) || '');
     let availableModels = [];
     let chatHistory = [];
     let currentAttachment = null;
@@ -586,7 +596,7 @@
     const attachmentName = document.getElementById('attachment-name');
     const removeAttachmentBtn = document.getElementById('remove-attachment');
 
-    // Inicialização sem recarregar página
+    // Inicializacao sem recarregar pagina
     window.addEventListener('DOMContentLoaded', () => {
       if (apiKey) {
         keyInput.value = apiKey;
@@ -595,10 +605,17 @@
     });
 
     // Conectar e validar chave Groq
-    async function connectGroq(key, silent = false) {
-      const cleanKey = key.trim();
+    async function connectGroq(rawKey, silent = false) {
+      const cleanKey = sanitizeApiKey(rawKey);
+      keyInput.value = cleanKey;
+
       if (!cleanKey) {
-        showApiError('Por favor, cole uma chave API do Groq válida.');
+        showApiError('Por favor, cole uma chave API do Groq válida (ex: gsk_...).');
+        return;
+      }
+
+      if (!cleanKey.startsWith('gsk_')) {
+        showApiError('A chave do Groq deve começar com "gsk_". Verifique se você copiou a chave correta.');
         return;
       }
 
@@ -610,7 +627,7 @@
         const res = await fetch('https://api.groq.com/openai/v1/models', {
           method: 'GET',
           headers: {
-            'Authorization': `Bearer ${cleanKey}`,
+            'Authorization': 'Bearer ' + cleanKey,
             'Content-Type': 'application/json'
           }
         });
@@ -628,6 +645,8 @@
         statusIndicator.textContent = `● Conectado (${availableModels.length} modelos ativos)`;
         statusIndicator.classList.remove('waiting');
       } catch (err) {
+        localStorage.removeItem(STORAGE_KEY);
+        apiKey = '';
         if (!silent) {
           showApiError(err.message || 'Erro ao conectar. Verifique sua chave Groq.');
         } else {
@@ -656,7 +675,7 @@
       }
     });
 
-    // Botões do Cabeçalho
+    // Botoes do Cabecalho
     document.getElementById('btn-change-api').addEventListener('click', (e) => {
       e.preventDefault();
       keyInput.value = apiKey;
@@ -709,7 +728,7 @@
       return hasModel('llama-3.1-8b-instant') || hasModel('gemma2-9b') || hasModel('llama-3.3-70b-versatile') || availableModels[0] || 'llama-3.1-8b-instant';
     }
 
-    // Manipulação de Anexos
+    // Manipulacao de Anexos
     attachTrigger.addEventListener('click', (e) => {
       e.preventDefault();
       fileInput.click();
@@ -794,7 +813,8 @@
 
     // Envio de Mensagem
     async function sendMessage() {
-      if (!apiKey) {
+      const cleanKey = sanitizeApiKey(apiKey);
+      if (!cleanKey) {
         apiModal.classList.remove('hidden');
         return;
       }
@@ -822,7 +842,7 @@
 
           const audioRes = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
             method: 'POST',
-            headers: { 'Authorization': `Bearer ${apiKey}` },
+            headers: { 'Authorization': 'Bearer ' + cleanKey },
             body: formData
           });
 
@@ -873,10 +893,11 @@
     }
 
     async function callGroqChat(model, messages) {
+      const cleanKey = sanitizeApiKey(apiKey);
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${apiKey}`,
+          'Authorization': 'Bearer ' + cleanKey,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
@@ -920,7 +941,7 @@
       chatContainer.scrollTop = chatContainer.scrollHeight;
     }
 
-    // Exportação rápida
+    // Exportacao rapida
     window.exportToTXT = function(btn) {
       const raw = btn.closest('.message').dataset.rawText || '';
       const blob = new Blob([raw], { type: 'text/plain;charset=utf-8' });
