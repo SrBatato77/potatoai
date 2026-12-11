@@ -9,6 +9,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
   <style>
     :root {
       --bg-main: #0f1117;
@@ -332,6 +333,51 @@
       font-size: 0.88rem;
     }
 
+    .file-card {
+      margin-top: 12px;
+      background: #141720;
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .file-card-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .file-card-title {
+      font-weight: 700;
+      color: #fff;
+      font-size: 0.92rem;
+    }
+
+    .file-card-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .file-card-btn {
+      background: var(--accent);
+      color: #111827;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    .file-card-btn:hover {
+      background: var(--accent-hover);
+    }
+
     .export-bar {
       margin-top: 10px;
       padding-top: 8px;
@@ -552,7 +598,7 @@
       <ul>
         <li>🧠 <strong>Modelo Mais Apto no Momento:</strong> A cada mensagem, eu analiso o que você pediu (raciocínio complexo, programação, resposta rápida, visão de imagem ou transcrição de áudio) e seleciono automaticamente o melhor modelo disponível na sua conta Groq.</li>
         <li>📎 <strong>Aceito qualquer arquivo:</strong> Imagens, Áudio/Vídeo, PDF, CSV, TXT, JSON, HTML e Códigos.</li>
-        <li>📄 <strong>Gero arquivos prontos:</strong> Peça um <strong>PDF</strong>, <strong>Excel</strong>, <strong>Word</strong>, <strong>PowerPoint</strong> ou uma <strong>Imagem/Ilustração</strong> e baixe direto aqui!</li>
+        <li>📄 <strong>Gero arquivos prontos:</strong> Peça um <strong>PDF</strong>, <strong>Excel</strong>, <strong>Word</strong>, <strong>PowerPoint</strong> ou <strong>TXT</strong> e o arquivo é gerado e baixado na hora!</li>
       </ul>
     </div>
   </main>
@@ -741,13 +787,27 @@
         return hasChatModel('llama-3.3-70b-versatile') || hasChatModel('llama-3.1-8b-instant') || chatModels[0] || 'llama-3.3-70b-versatile';
       }
 
-      const isComplex = /código|code|python|javascript|html|css|sql|bug|erro|analis|expliq|resum|planilha|calcul|matemática|raciocínio/.test(text) || promptText.length > 250;
+      const isComplex = /código|code|python|javascript|html|css|sql|bug|erro|analis|expliq|resum|planilha|calcul|matemática|raciocínio|pdf|word|excel|powerpoint|apresentação|slide/.test(text) || promptText.length > 250;
 
       if (isComplex) {
         return hasChatModel('llama-3.3-70b-versatile') || hasChatModel('llama-3.1-8b-instant') || chatModels[0] || 'llama-3.3-70b-versatile';
       }
 
       return hasChatModel('llama-3.1-8b-instant') || hasChatModel('llama-3.3-70b-versatile') || chatModels[0] || 'llama-3.1-8b-instant';
+    }
+
+    // Detecta se o usuario pediu explicitamente para gerar/enviar um arquivo
+    function detectRequestedFileFormat(text) {
+      const lower = text.toLowerCase();
+      const asksForFile = /(gera|gerar|cria|criar|faz|fazer|envia|enviar|manda|mandar|baixa|baixar|exporta|exportar|salva|salvar|transforma|transformar|converte|converter|em formato|arquivo)/.test(lower);
+      if (!asksForFile) return null;
+
+      if (/pdf/.test(lower)) return 'pdf';
+      if (/(excel|xlsx|xls|planilha|csv)/.test(lower)) return 'xlsx';
+      if (/(word|docx|doc)/.test(lower)) return 'docx';
+      if (/(powerpoint|pptx|ppt|slides|apresentação)/.test(lower)) return 'pptx';
+      if (/txt/.test(lower)) return 'txt';
+      return null;
     }
 
     // Manipulacao de Anexos
@@ -856,6 +916,7 @@
       if (!text && !attachmentToSend) return;
 
       const selectedModel = chooseBestModel(text, attachmentToSend);
+      const requestedFormat = detectRequestedFileFormat(text);
 
       appendUserMessage(text, attachmentToSend ? attachmentToSend.name : null);
 
@@ -891,7 +952,7 @@
               { role: 'user', content: `Transcrição do áudio (${attachmentToSend.name}):\n"${transcript}"\n\nPedido do usuário: ${text}` }
             ]);
             replyText = result.content;
-            updateBotMessage(loadingMsg, replyText, result.usedModel);
+            updateBotMessage(loadingMsg, replyText, result.usedModel, requestedFormat);
             return;
           } else {
             replyText = `**Transcrição do Áudio (${attachmentToSend.name}):**\n\n${transcript}`;
@@ -908,7 +969,7 @@
           ];
           const result = await callGroqChatWithFallback(selectedModel, messages);
           replyText = result.content;
-          updateBotMessage(loadingMsg, replyText, result.usedModel);
+          updateBotMessage(loadingMsg, replyText, result.usedModel, requestedFormat);
           return;
         } else {
           let finalPrompt = text;
@@ -918,24 +979,26 @@
           }
           chatHistory.push({ role: 'user', content: finalPrompt });
           const result = await callGroqChatWithFallback(selectedModel, [
-            { role: 'system', content: 'Você é o Potato AI, um assistente inteligente, prestativo e completo que responde em português do Brasil sem cortar explicações.' },
-            ...chatHistory.slice(-6)
+            {
+              role: 'system',
+              content: 'Você é o Potato AI, um assistente inteligente, prestativo e completo que responde em português do Brasil sem cortar explicações. IMPORTANTE: A interface do Potato AI possui um gerador nativo de arquivos (PDF, Word, Excel, PowerPoint e TXT). Portanto, NUNCA diga que você não consegue gerar ou enviar arquivos; entregue diretamente o conteúdo completo e bem estruturado que o sistema converterá automaticamente no arquivo solicitado.'
+            },
+            ...chatHistory.slice(-8)
           ]);
           replyText = result.content;
-          updateBotMessage(loadingMsg, replyText, result.usedModel);
+          updateBotMessage(loadingMsg, replyText, result.usedModel, requestedFormat);
           chatHistory.push({ role: 'assistant', content: replyText });
           return;
         }
 
-        updateBotMessage(loadingMsg, replyText, selectedModel);
+        updateBotMessage(loadingMsg, replyText, selectedModel, requestedFormat);
       } catch (err) {
-        updateBotMessage(loadingMsg, `❌ **Erro:** ${err.message}`, selectedModel);
+        updateBotMessage(loadingMsg, `❌ **Erro:** ${err.message}`, selectedModel, null);
       } finally {
         sendBtn.disabled = false;
       }
     }
 
-    // Sem limite curto de max_tokens e com continuacao automatica caso a resposta atinja o fim da janela
     async function callGroqChatWithFallback(primaryModel, messages) {
       const chatModels = getChatCompatibleModels();
       const fallbacks = [
@@ -957,7 +1020,6 @@
             const resObj = await callGroqChat(model, currentMessages, 4096);
             fullContent += resObj.content;
 
-            // Se o modelo parou por limite de tokens (finish_reason === 'length'), pede para continuar de onde parou
             if (resObj.finishReason === 'length') {
               currentMessages = [
                 ...currentMessages,
@@ -1039,43 +1101,142 @@
       return div;
     }
 
-    function updateBotMessage(div, markdownText, modelName) {
+    function updateBotMessage(div, markdownText, modelName, autoFileFormat = null) {
       const rendered = window.marked ? marked.parse(markdownText) : markdownText;
+      let fileCardHtml = '';
+
+      if (autoFileFormat) {
+        const labels = {
+          pdf: { title: 'potato-ai-documento.pdf', sub: 'Documento PDF gerado com sucesso' },
+          xlsx: { title: 'potato-ai-planilha.xlsx', sub: 'Planilha Excel gerada com sucesso' },
+          docx: { title: 'potato-ai-documento.doc', sub: 'Documento Word gerado com sucesso' },
+          pptx: { title: 'potato-ai-apresentacao.pptx', sub: 'Apresentação PowerPoint gerada com sucesso' },
+          txt: { title: 'potato-ai-arquivo.txt', sub: 'Arquivo de texto gerado com sucesso' }
+        };
+        const info = labels[autoFileFormat] || labels.pdf;
+        fileCardHtml = `
+          <div class="file-card">
+            <div class="file-card-info">
+              <span class="file-card-title">📁 ${info.title}</span>
+              <span class="file-card-sub">${info.sub}</span>
+            </div>
+            <button type="button" class="file-card-btn" onclick="downloadByFormat(this, '${autoFileFormat}')">⬇ Baixar Arquivo</button>
+          </div>
+        `;
+      }
+
       div.innerHTML = `
         <div class="model-tag">🧠 ${modelName}</div>
         <div class="msg-body">${rendered}</div>
+        ${fileCardHtml}
         <div class="export-bar">
-          <button type="button" class="export-btn" onclick="exportToPDF(this)">📄 Baixar PDF</button>
-          <button type="button" class="export-btn" onclick="exportToTXT(this)">📝 Baixar TXT</button>
+          <button type="button" class="export-btn" onclick="downloadByFormat(this, 'pdf')">📄 PDF</button>
+          <button type="button" class="export-btn" onclick="downloadByFormat(this, 'docx')">📘 Word</button>
+          <button type="button" class="export-btn" onclick="downloadByFormat(this, 'xlsx')">📊 Excel</button>
+          <button type="button" class="export-btn" onclick="downloadByFormat(this, 'pptx')">📽️ PowerPoint</button>
+          <button type="button" class="export-btn" onclick="downloadByFormat(this, 'txt')">📝 TXT</button>
         </div>
       `;
       div.dataset.rawText = markdownText;
       chatContainer.scrollTop = chatContainer.scrollHeight;
+
+      // Dispara o download automatico se o usuario pediu para enviar/gerar o arquivo
+      if (autoFileFormat) {
+        triggerDownloadFromRaw(markdownText, autoFileFormat);
+      }
     }
 
-    window.exportToTXT = function(btn) {
+    function cleanMarkdownForFile(raw) {
+      return raw
+        .replace(/[#*`]/g, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
+
+    window.downloadByFormat = function(btn, format) {
       const raw = btn.closest('.message').dataset.rawText || '';
-      const blob = new Blob([raw], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'potato-ai-resposta.txt';
-      a.click();
-      URL.revokeObjectURL(url);
+      triggerDownloadFromRaw(raw, format);
     };
 
-    window.exportToPDF = function(btn) {
-      const raw = btn.closest('.message').dataset.rawText || '';
+    function triggerDownloadFromRaw(raw, format) {
+      const cleanText = cleanMarkdownForFile(raw);
+
+      if (format === 'txt') {
+        const blob = new Blob([cleanText], { type: 'text/plain;charset=utf-8' });
+        downloadBlob(blob, 'potato-ai-arquivo.txt');
+        return;
+      }
+
+      if (format === 'docx') {
+        const htmlBody = window.marked ? marked.parse(raw) : `<pre>${cleanText}</pre>`;
+        const docHtml = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'></head><body>${htmlBody}</body></html>`;
+        const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword' });
+        downloadBlob(blob, 'potato-ai-documento.doc');
+        return;
+      }
+
+      if (format === 'xlsx') {
+        if (window.XLSX) {
+          const rows = cleanText.split('\n').filter(l => l.trim()).map(line => {
+            if (line.includes('|')) {
+              return line.split('|').map(c => c.trim()).filter(Boolean);
+            }
+            return [line];
+          });
+          const wb = XLSX.utils.book_new();
+          const ws = XLSX.utils.aoa_to_sheet(rows);
+          XLSX.utils.book_append_sheet(wb, ws, 'Potato AI');
+          XLSX.writeFile(wb, 'potato-ai-planilha.xlsx');
+        }
+        return;
+      }
+
+      if (format === 'pptx') {
+        if (window.PptxGenJS) {
+          const pptx = new PptxGenJS();
+          const sections = raw.split(/(?=^#{1,3}\s+|Slide\s+\d+)/im).filter(s => s.trim());
+          const slidesData = sections.length > 0 ? sections : [raw];
+
+          slidesData.forEach((sec, idx) => {
+            const slide = pptx.addSlide();
+            const lines = cleanMarkdownForFile(sec).split('\n').filter(l => l.trim());
+            const title = lines[0] || `Slide ${idx + 1}`;
+            const body = lines.slice(1).join('\n') || title;
+            slide.addText(title, { x: 0.6, y: 0.5, w: 8.8, h: 0.8, fontSize: 22, bold: true, color: '1F2937' });
+            slide.addText(body, { x: 0.6, y: 1.5, w: 8.8, h: 4.5, fontSize: 14, color: '374151', valign: 'top' });
+          });
+          pptx.writeFile({ fileName: 'potato-ai-apresentacao.pptx' });
+        }
+        return;
+      }
+
+      // PDF com paginacao automatica
       if (window.jspdf) {
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF();
-        const lines = doc.splitTextToSize(raw, 180);
-        doc.text(lines, 15, 15);
-        doc.save('potato-ai-resposta.pdf');
-      } else {
-        window.print();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const lines = doc.splitTextToSize(cleanText, 180);
+        let y = 18;
+        lines.forEach(line => {
+          if (y > pageHeight - 18) {
+            doc.addPage();
+            y = 18;
+          }
+          doc.text(line, 15, y);
+          y += 7;
+        });
+        doc.save('potato-ai-documento.pdf');
       }
-    };
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
   </script>
 </body>
 </html>
