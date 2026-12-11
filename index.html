@@ -598,7 +598,7 @@
       <ul>
         <li>🧠 <strong>Modelo Mais Apto no Momento:</strong> A cada mensagem, eu analiso o que você pediu (raciocínio complexo, programação, resposta rápida, visão de imagem ou transcrição de áudio) e seleciono automaticamente o melhor modelo disponível na sua conta Groq.</li>
         <li>📎 <strong>Aceito qualquer arquivo:</strong> Imagens, Áudio/Vídeo, PDF, CSV, TXT, JSON, HTML e Códigos.</li>
-        <li>📄 <strong>Gero arquivos prontos:</strong> Peça um <strong>PDF</strong> (incluindo slides paisagem com ilustrações), <strong>PowerPoint (.pptx)</strong>, <strong>Word</strong>, <strong>Excel</strong> ou <strong>TXT</strong> e baixe na hora!</li>
+        <li>📄 <strong>Gero arquivos prontos:</strong> Peça um <strong>PDF</strong>, <strong>PowerPoint (.pptx)</strong>, <strong>Word</strong>, <strong>Excel</strong> ou <strong>TXT</strong> e baixe na hora!</li>
       </ul>
     </div>
   </main>
@@ -795,7 +795,6 @@
       return hasChatModel('llama-3.1-8b-instant') || hasChatModel('llama-3.3-70b-versatile') || chatModels[0] || 'llama-3.1-8b-instant';
     }
 
-    // Detecta formato pedido mesmo quando o usuario escreve ".pdf", "em pdf", "apresentacao", etc.
     function detectRequestedFileFormat(text) {
       const lower = text.toLowerCase();
       const hasAction = /(gera|gerar|gere|cria|criar|crie|faz|fazer|faça|envia|enviar|envie|manda|mandar|mande|baixa|baixar|baixe|exporta|exportar|exporte|salva|salvar|salve|transforma|transformar|converte|converter|arquivo|documento|apresentação|slides|planilha)/.test(lower);
@@ -810,7 +809,6 @@
       return null;
     }
 
-    // Detecta se o conteudo e uma apresentacao de slides
     function isPresentationContent(text) {
       return /(slide\s*\d+|apresentação\s+de\s+slides|apresentação\s+em\s+pdf)/i.test(text);
     }
@@ -986,9 +984,9 @@
           const result = await callGroqChatWithFallback(selectedModel, [
             {
               role: 'system',
-              content: 'Você é o Potato AI, um assistente inteligente que responde em português do Brasil sem cortar explicações. Quando o usuário pedir slides ou apresentação, organize cada slide claramente começando a linha com "## Slide 1 - Título", "## Slide 2 - Título", etc., com tópicos objetivos e claros. Nunca diga que não pode gerar arquivos, pois a interface converte automaticamente sua resposta em PDF, PowerPoint, Word ou Excel.'
+              content: 'Você é o Potato AI, um assistente inteligente e confiável que responde em português do Brasil. Regras importantes: 1) Nunca invente ou repita palavras em loop; escreva de forma natural, clara e bem revisada. 2) Quando o usuário pedir slides ou apresentação, organize cada slide claramente começando a linha com "## Slide 1 - Título", "## Slide 2 - Título", etc. 3) Nunca diga que não pode gerar arquivos, pois a interface converte automaticamente sua resposta no arquivo solicitado.'
             },
-            ...chatHistory.slice(-8)
+            ...chatHistory.slice(-6)
           ]);
           replyText = result.content;
           await updateBotMessage(loadingMsg, replyText, result.usedModel, requestedFormat, text);
@@ -1004,6 +1002,15 @@
       }
     }
 
+    // Detecta se o texto entrou em loop repetitivo (alucinacao de repeticao)
+    function isRepetitiveLoop(text) {
+      const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 15);
+      if (lines.length < 6) return false;
+      const normalized = lines.map(l => l.replace(/^\d+[\.\)]\s*/, '').toLowerCase());
+      const unique = new Set(normalized);
+      return unique.size <= normalized.length * 0.35;
+    }
+
     async function callGroqChatWithFallback(primaryModel, messages) {
       const chatModels = getChatCompatibleModels();
       const fallbacks = [
@@ -1017,30 +1024,22 @@
 
       for (const model of fallbacks) {
         try {
-          let fullContent = '';
-          let currentMessages = [...messages];
-          let loops = 0;
-
-          while (loops < 3) {
-            const resObj = await callGroqChat(model, currentMessages, 4096);
-            fullContent += resObj.content;
-
-            if (resObj.finishReason === 'length') {
-              currentMessages = [
-                ...currentMessages,
-                { role: 'assistant', content: resObj.content },
-                { role: 'user', content: 'Continue exatamente de onde você parou, sem repetir o que já escreveu.' }
-              ];
-              loops++;
-            } else {
-              break;
-            }
+          // Chamada unica com limite alto e penalidade de repeticao (frequency_penalty)
+          const resObj = await callGroqChat(model, messages, 3500);
+          if (isRepetitiveLoop(resObj.content)) {
+            throw new Error('Modelo entrou em repetição, trocando para modelo estável.');
           }
-
-          return { content: fullContent, usedModel: model };
+          return { content: resObj.content, usedModel: model };
         } catch (err) {
           lastError = err;
-          if (err.message && (err.message.includes('too large') || err.message.includes('limit') || err.message.includes('tokens') || err.message.includes('decommissioned') || err.message.includes('does not support chat'))) {
+          if (err.message && (
+            err.message.includes('too large') ||
+            err.message.includes('limit') ||
+            err.message.includes('tokens') ||
+            err.message.includes('decommissioned') ||
+            err.message.includes('does not support chat') ||
+            err.message.includes('repetição')
+          )) {
             continue;
           }
           throw err;
@@ -1049,7 +1048,7 @@
       throw lastError || new Error('Nenhum modelo compatível respondeu no momento.');
     }
 
-    async function callGroqChat(model, messages, maxTokens = 4096) {
+    async function callGroqChat(model, messages, maxTokens = 3500) {
       const cleanKey = sanitizeApiKey(apiKey);
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
@@ -1061,7 +1060,9 @@
           model: model,
           messages: messages,
           max_tokens: maxTokens,
-          temperature: 0.6
+          temperature: 0.45,
+          frequency_penalty: 0.6,
+          presence_penalty: 0.3
         })
       });
 
@@ -1151,7 +1152,6 @@
       }
     }
 
-    // Divide o markdown em slides limpos e estruturados
     function parseSlidesFromMarkdown(raw) {
       const cleanLines = raw.split('\n');
       const slides = [];
@@ -1161,7 +1161,6 @@
         const trimmed = line.trim();
         if (!trimmed) continue;
 
-        // Detecta cabecalho de slide: "## Slide 1 - Titulo", "**Slide 1 - Titulo**", "Slide 1: Titulo"
         const slideMatch = trimmed.match(/^(?:#{1,4}\s*)?(?:\*\*)?(Slide\s*\d+\s*[-–:]\s*.*?)(?:\*\*)?$/i);
         if (slideMatch) {
           if (currentSlide) slides.push(currentSlide);
@@ -1170,7 +1169,6 @@
           continue;
         }
 
-        // Ignora linhas introdutorias antes do Slide 1
         if (!currentSlide) {
           if (/^(#{1,3}\s+)/.test(trimmed)) {
             currentSlide = { title: trimmed.replace(/[*#]/g, '').trim(), bullets: [] };
@@ -1178,7 +1176,6 @@
           continue;
         }
 
-        // Limpa marcadores e remove placeholders falsos de imagem como "(imagem 1)"
         let itemText = trimmed
           .replace(/^[-*•◦]\s+/, '')
           .replace(/\*\*/g, '')
@@ -1192,7 +1189,6 @@
 
       if (currentSlide) slides.push(currentSlide);
 
-      // Fallback caso o texto nao tenha marcacao "Slide X"
       if (slides.length === 0) {
         const paragraphs = raw.split(/\n\n+/).filter(p => p.trim());
         paragraphs.forEach((p, i) => {
@@ -1207,7 +1203,6 @@
       return slides;
     }
 
-    // Gera uma ilustracao vetorial real em Canvas (PNG base64) baseada no tema do slide
     function generateSlideIllustrationBase64(slideTitle, topicContext, slideIndex) {
       const canvas = document.createElement('canvas');
       canvas.width = 520;
@@ -1222,14 +1217,12 @@
       ];
       const pal = palettes[slideIndex % palettes.length];
 
-      // Fundo com gradiente
       const grad = ctx.createLinearGradient(0, 0, 520, 380);
       grad.addColorStop(0, pal.bg);
       grad.addColorStop(1, '#090d16');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 520, 380);
 
-      // Circulos decorativos modernos
       ctx.fillStyle = pal.accent + '22';
       ctx.beginPath();
       ctx.arc(430, 80, 110, 0, Math.PI * 2);
@@ -1240,7 +1233,6 @@
       ctx.arc(90, 310, 95, 0, Math.PI * 2);
       ctx.fill();
 
-      // Cartao central visual
       ctx.fillStyle = pal.card;
       ctx.strokeStyle = pal.accent;
       ctx.lineWidth = 3;
@@ -1249,7 +1241,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Barra de progresso / grafico visual
       const bars = [120, 190, 150, 230, 175];
       bars.forEach((h, i) => {
         ctx.fillStyle = i % 2 === 0 ? pal.accent : pal.sub;
@@ -1258,7 +1249,6 @@
         ctx.fill();
       });
 
-      // Badge do slide
       ctx.fillStyle = pal.accent;
       ctx.beginPath();
       ctx.roundRect(70, 75, 110, 30, 8);
@@ -1268,7 +1258,6 @@
       ctx.font = 'bold 14px sans-serif';
       ctx.fillText(`SLIDE 0${slideIndex + 1}`, 88, 95);
 
-      // Titulo resumido dentro da arte
       ctx.fillStyle = '#f8fafc';
       ctx.font = 'bold 18px sans-serif';
       const shortTitle = slideTitle.replace(/^Slide\s*\d+\s*[-–:]\s*/i, '').slice(0, 34);
@@ -1325,7 +1314,6 @@
         return;
       }
 
-      // POWERPOINT (.PPTX) PROFISSIONAL WIDESCREEN 16:9 COM LAYOUT E IMAGENS
       if (format === 'pptx') {
         if (window.PptxGenJS) {
           const pptx = new PptxGenJS();
@@ -1336,17 +1324,14 @@
             const slide = pptx.addSlide();
             const isCover = idx === 0;
 
-            // Fundo escuro elegante
             slide.background = { color: isCover ? '0F172A' : '1E293B' };
 
-            // Faixa lateral dourada
             slide.addShape(pptx.ShapeType.rect, {
               x: 0, y: 0, w: 0.22, h: 5.625,
               fill: { color: 'F59E0B' }
             });
 
             if (isCover) {
-              // Capa centralizada e impactante
               slide.addText(s.title.replace(/^Slide\s*\d+\s*[-–:]\s*/i, ''), {
                 x: 0.8, y: 1.3, w: 8.4, h: 1.2,
                 fontSize: 34, bold: true, color: 'F8FAFC', fontFace: 'Arial'
@@ -1358,19 +1343,16 @@
                 fontSize: 18, color: 'CBD5E1', fontFace: 'Arial', valign: 'top'
               });
             } else {
-              // Cabecalho do slide
               slide.addText(s.title, {
                 x: 0.6, y: 0.4, w: 8.8, h: 0.7,
                 fontSize: 24, bold: true, color: 'F59E0B', fontFace: 'Arial'
               });
 
-              // Linha divisoria
               slide.addShape(pptx.ShapeType.rect, {
                 x: 0.6, y: 1.15, w: 8.8, h: 0.03,
                 fill: { color: '334155' }
               });
 
-              // Coluna esquerda: Topicos bem formatados
               const bulletItems = s.bullets.map(b => ({
                 text: b,
                 options: { bullet: true, breakLine: true, fontSize: 15, color: 'F1F5F9', paraSpaceAfter: 10 }
@@ -1381,7 +1363,6 @@
                 fontFace: 'Arial', valign: 'top'
               });
 
-              // Coluna direita: Ilustracao visual gerada em alta resolucao
               const imgData = generateSlideIllustrationBase64(s.title, promptText, idx);
               slide.addImage({
                 data: imgData,
@@ -1389,7 +1370,6 @@
               });
             }
 
-            // Rodape com numeracao
             slide.addText(`Potato AI  |  Slide ${idx + 1} de ${slides.length}`, {
               x: 0.6, y: 5.2, w: 8.8, h: 0.3,
               fontSize: 10, color: '64748B', align: 'right'
@@ -1401,40 +1381,34 @@
         return;
       }
 
-      // PDF: Se for apresentacao de slides, gera PDF em formato PAISAGEM (1 slide por pagina com design e imagem!)
       if (window.jspdf) {
         const { jsPDF } = window.jspdf;
 
         if (isSlides) {
           const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-          const pageW = doc.internal.pageSize.getWidth();  // 297mm
-          const pageH = doc.internal.pageSize.getHeight(); // 210mm
+          const pageW = doc.internal.pageSize.getWidth();
+          const pageH = doc.internal.pageSize.getHeight();
           const slides = parseSlidesFromMarkdown(raw);
 
           slides.forEach((s, idx) => {
             if (idx > 0) doc.addPage();
 
-            // Fundo escuro estilo slide
             doc.setFillColor(15, 23, 42);
             doc.rect(0, 0, pageW, pageH, 'F');
 
-            // Barra dourada lateral
             doc.setFillColor(245, 158, 11);
             doc.rect(0, 0, 6, pageH, 'F');
 
-            // Titulo do slide
             doc.setTextColor(245, 158, 11);
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(22);
             const titleLines = doc.splitTextToSize(s.title, pageW - 28);
             doc.text(titleLines, 16, 24);
 
-            // Linha separadora
             doc.setDrawColor(51, 65, 85);
             doc.setLineWidth(0.6);
             doc.line(16, 36, pageW - 16, 36);
 
-            // Texto dos topicos na esquerda
             doc.setTextColor(241, 245, 249);
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(13);
@@ -1449,13 +1423,11 @@
               }
             });
 
-            // Imagem ilustrativa na direita (nos slides de conteudo)
             if (idx > 0) {
               const imgData = generateSlideIllustrationBase64(s.title, promptText, idx);
               doc.addImage(imgData, 'PNG', pageW - 112, 46, 96, 70);
             }
 
-            // Rodape
             doc.setTextColor(148, 163, 184);
             doc.setFontSize(10);
             doc.text(`Potato AI  |  Slide ${idx + 1} de ${slides.length}`, pageW - 55, pageH - 10);
@@ -1465,7 +1437,6 @@
           return;
         }
 
-        // PDF padrao (documento retrato)
         const doc = new jsPDF();
         const pageHeight = doc.internal.pageSize.getHeight();
         const lines = doc.splitTextToSize(cleanText, 180);
