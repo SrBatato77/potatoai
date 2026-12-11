@@ -712,31 +712,44 @@
       document.getElementById('models-modal').classList.remove('active');
     });
 
-    // Roteamento Inteligente (evita modelos com OTPM restrito para documentos grandes)
+    // Filtra apenas modelos compativeis com chat (nunca escolhe whisper/tts/guard para chat de texto)
+    function getChatCompatibleModels() {
+      return availableModels.filter(m => {
+        const lower = m.toLowerCase();
+        return !lower.includes('whisper') &&
+               !lower.includes('tts') &&
+               !lower.includes('guard') &&
+               !lower.includes('safeguard') &&
+               !lower.includes('orpheus');
+      });
+    }
+
+    // Roteamento Inteligente de Modelos
     function chooseBestModel(promptText, attachment) {
       const text = promptText.toLowerCase();
-      const hasModel = (substr) => availableModels.find(m => m.toLowerCase().includes(substr));
+      const chatModels = getChatCompatibleModels();
+      const hasChatModel = (substr) => chatModels.find(m => m.toLowerCase().includes(substr));
+      const hasAnyModel = (substr) => availableModels.find(m => m.toLowerCase().includes(substr));
 
       if (attachment && attachment.type === 'audio') {
-        return hasModel('whisper-large-v3-turbo') || hasModel('whisper-large-v3') || 'whisper-large-v3-turbo';
+        return hasAnyModel('whisper-large-v3-turbo') || hasAnyModel('whisper-large-v3') || 'whisper-large-v3-turbo';
       }
 
       if (attachment && attachment.type === 'image') {
-        return hasModel('llama-3.2-90b-vision') || hasModel('llama-3.2-11b-vision') || hasModel('vision') || 'llama-3.2-11b-vision-preview';
+        return hasChatModel('llama-4-scout') || hasChatModel('llama-3.2-90b-vision') || hasChatModel('llama-3.2-11b-vision') || hasChatModel('vision') || 'llama-3.2-11b-vision-preview';
       }
 
-      // Para documentos (PDF, TXT, CSV) ou tarefas longas, prioriza Llama 3.3 70B ou Llama 3.1 8B (alto limite de tokens)
       if (attachment && attachment.type === 'document') {
-        return hasModel('llama-3.3-70b-versatile') || hasModel('llama-3.1-8b-instant') || hasModel('llama-3.1-70b') || availableModels[0] || 'llama-3.3-70b-versatile';
+        return hasChatModel('llama-3.3-70b-versatile') || hasChatModel('llama-3.1-8b-instant') || chatModels[0] || 'llama-3.3-70b-versatile';
       }
 
       const isComplex = /código|code|python|javascript|html|css|sql|bug|erro|analis|expliq|resum|planilha|calcul|matemática|raciocínio/.test(text) || promptText.length > 250;
 
       if (isComplex) {
-        return hasModel('llama-3.3-70b-versatile') || hasModel('llama-3.1-70b') || hasModel('llama-3.1-8b-instant') || availableModels[0] || 'llama-3.3-70b-versatile';
+        return hasChatModel('llama-3.3-70b-versatile') || hasChatModel('llama-3.1-8b-instant') || chatModels[0] || 'llama-3.3-70b-versatile';
       }
 
-      return hasModel('llama-3.1-8b-instant') || hasModel('llama-3.3-70b-versatile') || hasModel('gemma2-9b') || availableModels[0] || 'llama-3.1-8b-instant';
+      return hasChatModel('llama-3.1-8b-instant') || hasChatModel('llama-3.3-70b-versatile') || chatModels[0] || 'llama-3.1-8b-instant';
     }
 
     // Manipulacao de Anexos
@@ -805,7 +818,7 @@
       const arrayBuffer = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
       let fullText = '';
-      const maxPages = Math.min(pdf.numPages, 25); // Evita estourar limite de tokens
+      const maxPages = Math.min(pdf.numPages, 25);
       for (let i = 1; i <= maxPages; i++) {
         const page = await pdf.getPage(i);
         const content = await page.getTextContent();
@@ -840,16 +853,14 @@
       }
 
       const text = userInput.value.trim();
-      const attachmentToSend = currentAttachment; // Salva referencia antes de limpar UI
+      const attachmentToSend = currentAttachment;
 
       if (!text && !attachmentToSend) return;
 
       const selectedModel = chooseBestModel(text, attachmentToSend);
 
-      // Mostra mensagem do usuario junto com o cracha do anexo enviado
       appendUserMessage(text, attachmentToSend ? attachmentToSend.name : null);
 
-      // Limpa barra de anexo e campo de texto imediatamente apos enviar
       clearAttachment();
       userInput.value = '';
       userInput.style.height = '44px';
@@ -877,10 +888,13 @@
 
           if (text) {
             const textModel = chooseBestModel(text, null);
-            replyText = await callGroqChatWithFallback(textModel, [
+            const result = await callGroqChatWithFallback(textModel, [
               ...chatHistory.slice(-6),
               { role: 'user', content: `Transcrição do áudio (${attachmentToSend.name}):\n"${transcript}"\n\nPedido do usuário: ${text}` }
             ]);
+            replyText = result.content;
+            updateBotMessage(loadingMsg, replyText, result.usedModel);
+            return;
           } else {
             replyText = `**Transcrição do Áudio (${attachmentToSend.name}):**\n\n${transcript}`;
           }
@@ -894,11 +908,13 @@
               ]
             }
           ];
-          replyText = await callGroqChatWithFallback(selectedModel, messages);
+          const result = await callGroqChatWithFallback(selectedModel, messages);
+          replyText = result.content;
+          updateBotMessage(loadingMsg, replyText, result.usedModel);
+          return;
         } else {
           let finalPrompt = text;
           if (attachmentToSend && attachmentToSend.type === 'document') {
-            // Limita a ~12.000 caracteres para caber com folga no plano gratuito do Groq
             const safeDocText = attachmentToSend.text.slice(0, 12000);
             finalPrompt = `Conteúdo extraído do arquivo "${attachmentToSend.name}":\n\n${safeDocText}\n\n---\nInstrução do usuário: ${text || 'Faça um resumo completo e organizado deste documento.'}`;
           }
@@ -921,33 +937,33 @@
       }
     }
 
-    // Chama o Groq com fallback automatico caso algum modelo atinja limite de tokens (OTPM / TPM)
     async function callGroqChatWithFallback(primaryModel, messages) {
+      const chatModels = getChatCompatibleModels();
       const fallbacks = [
         primaryModel,
         'llama-3.3-70b-versatile',
-        'llama-3.1-8b-instant'
-      ].filter((v, i, a) => v && a.indexOf(v) === i);
+        'llama-3.1-8b-instant',
+        ...chatModels
+      ].filter((v, i, a) => v && !v.toLowerCase().includes('whisper') && !v.toLowerCase().includes('tts') && !v.toLowerCase().includes('guard') && a.indexOf(v) === i);
 
       let lastError = null;
 
       for (const model of fallbacks) {
         try {
-          const content = await callGroqChat(model, messages, 800);
+          const content = await callGroqChat(model, messages, 850);
           return { content, usedModel: model };
         } catch (err) {
           lastError = err;
-          // Se for erro de limite de tokens ou tamanho, tenta o proximo modelo da lista
-          if (err.message && (err.message.includes('too large') || err.message.includes('limit') || err.message.includes('tokens') || err.message.includes('decommissioned'))) {
+          if (err.message && (err.message.includes('too large') || err.message.includes('limit') || err.message.includes('tokens') || err.message.includes('decommissioned') || err.message.includes('does not support chat'))) {
             continue;
           }
           throw err;
         }
       }
-      throw lastError || new Error('Todos os modelos atingiram o limite momentâneo do Groq.');
+      throw lastError || new Error('Nenhum modelo compatível respondeu no momento.');
     }
 
-    async function callGroqChat(model, messages, maxTokens = 800) {
+    async function callGroqChat(model, messages, maxTokens = 850) {
       const cleanKey = sanitizeApiKey(apiKey);
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
