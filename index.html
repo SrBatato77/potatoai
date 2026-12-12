@@ -3,25 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Potato AI — Inteligência Adaptativa</title>
+  <title>Potato AI — Inteligência Adaptativa & Dev</title>
   <link rel="icon" href="logo.png" type="image/png" />
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
   <style>
     :root {
-      --bg-main: #0f1117;
-      --bg-card: #181b24;
-      --bg-input: #222634;
-      --border: #2e3446;
-      --text-main: #f3f4f6;
-      --text-muted: #9ca3af;
+      --bg-main: #090b10;
+      --bg-card: rgba(20, 24, 34, 0.82);
+      --bg-input: rgba(30, 35, 48, 0.9);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-glow: rgba(245, 158, 11, 0.45);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
       --accent: #f59e0b;
+      --accent-2: #fbbf24;
       --accent-hover: #d97706;
-      --user-bubble: #2563eb;
-      --bot-bubble: #1e222d;
+      --user-bubble: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      --bot-bubble: rgba(24, 29, 42, 0.92);
       --danger: #ef4444;
       --success: #10b981;
     }
@@ -30,7 +31,7 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
 
     body {
@@ -40,20 +41,86 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      position: relative;
+    }
+
+    /* Fundo animado sutil com brilhos ambientes */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(90px);
+      opacity: 0.22;
+      animation: floatOrb 16s ease-in-out infinite alternate;
+    }
+
+    .orb-1 {
+      width: 380px;
+      height: 380px;
+      background: #f59e0b;
+      top: -100px;
+      left: -80px;
+    }
+
+    .orb-2 {
+      width: 420px;
+      height: 420px;
+      background: #3b82f6;
+      bottom: -120px;
+      right: -80px;
+      animation-delay: -5s;
+    }
+
+    .orb-3 {
+      width: 280px;
+      height: 280px;
+      background: #8b5cf6;
+      top: 40%;
+      left: 55%;
+      animation-delay: -10s;
+    }
+
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(35px, -25px) scale(1.08); }
+      100% { transform: translate(-25px, 30px) scale(0.95); }
+    }
+
+    /* Scrollbar estilizada */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(245, 158, 11, 0.5);
     }
 
     /* Modal API Key */
     #api-modal {
       position: fixed;
       inset: 0;
-      background: rgba(10, 12, 18, 0.88);
-      backdrop-filter: blur(8px);
+      background: rgba(6, 8, 13, 0.85);
+      backdrop-filter: blur(14px);
       display: flex;
       align-items: center;
       justify-content: center;
       z-index: 9999;
       padding: 16px;
-      transition: opacity 0.25s ease, visibility 0.25s ease;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
     }
 
     #api-modal.hidden {
@@ -63,38 +130,55 @@
     }
 
     .modal-box {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      max-width: 440px;
+      background: linear-gradient(180deg, rgba(28, 33, 48, 0.96) 0%, rgba(17, 20, 30, 0.98) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 22px;
+      max-width: 450px;
       width: 100%;
-      padding: 28px;
+      padding: 32px;
       text-align: center;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75), 0 0 30px rgba(245, 158, 11, 0.1);
+      animation: modalPop 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.92) translateY(15px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
     }
 
     .modal-logo {
-      width: 72px;
-      height: 72px;
+      width: 78px;
+      height: 78px;
       object-fit: contain;
-      border-radius: 16px;
-      margin: 0 auto 14px;
+      border-radius: 20px;
+      margin: 0 auto 16px;
       display: block;
-      background: #222634;
-      padding: 6px;
+      background: rgba(34, 38, 52, 0.9);
+      padding: 8px;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      box-shadow: 0 10px 25px rgba(245, 158, 11, 0.2);
+      animation: logoFloat 3.5s ease-in-out infinite;
+    }
+
+    @keyframes logoFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
     }
 
     .modal-box h1 {
-      font-size: 1.6rem;
+      font-size: 1.75rem;
       margin-bottom: 10px;
-      color: #fff;
+      background: linear-gradient(90deg, #ffffff 0%, #fcd34d 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-weight: 800;
     }
 
     .modal-box p {
-      font-size: 0.92rem;
+      font-size: 0.93rem;
       color: var(--text-muted);
-      line-height: 1.5;
-      margin-bottom: 16px;
+      line-height: 1.55;
+      margin-bottom: 18px;
     }
 
     .input-group {
@@ -104,62 +188,76 @@
 
     .input-group input {
       width: 100%;
-      padding: 12px 14px;
-      border-radius: 10px;
+      padding: 13px 16px;
+      border-radius: 12px;
       border: 1px solid var(--border);
-      background: var(--bg-input);
+      background: rgba(15, 18, 26, 0.9);
       color: #fff;
       font-size: 0.95rem;
       outline: none;
+      transition: border-color 0.25s, box-shadow 0.25s;
     }
 
     .input-group input:focus {
       border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
     }
 
     .routing-badge {
-      background: rgba(245, 158, 11, 0.12);
-      border: 1px solid rgba(245, 158, 11, 0.3);
-      color: #fcd34d;
-      padding: 10px 12px;
-      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      color: #fde68a;
+      padding: 11px 14px;
+      border-radius: 12px;
       font-size: 0.84rem;
-      margin-bottom: 16px;
-      line-height: 1.4;
+      margin-bottom: 18px;
+      line-height: 1.45;
     }
 
     .btn-primary {
       width: 100%;
-      padding: 12px;
+      padding: 13px;
       border: none;
-      border-radius: 10px;
-      background: var(--accent);
-      color: #111827;
-      font-weight: 700;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: #090b10;
+      font-weight: 800;
       font-size: 1rem;
       cursor: pointer;
-      transition: background 0.2s;
+      transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
+      box-shadow: 0 8px 20px rgba(245, 158, 11, 0.3);
     }
 
     .btn-primary:hover {
-      background: var(--accent-hover);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 26px rgba(245, 158, 11, 0.42);
+      filter: brightness(1.05);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
     }
 
     .btn-primary:disabled {
       opacity: 0.6;
       cursor: not-allowed;
+      transform: none;
     }
 
     #api-error {
-      color: var(--danger);
-      font-size: 0.85rem;
-      margin-top: 10px;
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      margin-top: 12px;
       display: none;
       word-break: break-word;
     }
 
     .modal-footer {
-      margin-top: 16px;
+      margin-top: 18px;
       font-size: 0.8rem;
       color: var(--text-muted);
       display: flex;
@@ -168,15 +266,23 @@
     }
 
     .modal-footer a {
-      color: var(--accent);
+      color: var(--accent-2);
       text-decoration: none;
+      font-weight: 600;
+    }
+
+    .modal-footer a:hover {
+      text-decoration: underline;
     }
 
     /* Header */
     header {
-      background: var(--bg-card);
+      position: relative;
+      z-index: 10;
+      background: rgba(15, 18, 27, 0.78);
+      backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 20px;
+      padding: 12px 22px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -191,17 +297,27 @@
     }
 
     .brand img {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
       object-fit: contain;
-      background: #222634;
+      background: rgba(34, 38, 52, 0.9);
       padding: 4px;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      transition: transform 0.3s ease;
+    }
+
+    .brand:hover img {
+      transform: rotate(-6deg) scale(1.06);
     }
 
     .brand-info h2 {
-      font-size: 1.1rem;
-      font-weight: 700;
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #fff 0%, #fcd34d 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
 
     .status-text {
@@ -210,10 +326,31 @@
       display: flex;
       align-items: center;
       gap: 6px;
+      font-weight: 500;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+      animation: pulseDot 2s infinite;
     }
 
     .status-text.waiting {
       color: var(--text-muted);
+    }
+
+    .status-text.waiting .status-dot {
+      background: #64748b;
+      box-shadow: none;
+      animation: none;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
     }
 
     .header-actions {
@@ -223,63 +360,124 @@
     }
 
     .btn-action {
-      background: var(--bg-input);
+      background: rgba(30, 35, 48, 0.85);
       border: 1px solid var(--border);
       color: var(--text-main);
-      padding: 7px 12px;
-      border-radius: 8px;
+      padding: 8px 13px;
+      border-radius: 10px;
       font-size: 0.84rem;
+      font-weight: 500;
       cursor: pointer;
-      transition: background 0.2s;
+      transition: all 0.2s ease;
     }
 
     .btn-action:hover {
-      background: #2c3142;
+      background: rgba(45, 52, 72, 0.95);
+      border-color: var(--border-glow);
+      transform: translateY(-1px);
     }
 
     /* Chat Area */
     #chat-container {
+      position: relative;
+      z-index: 5;
       flex: 1;
       overflow-y: auto;
-      padding: 20px;
+      padding: 24px 20px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      max-width: 900px;
+      gap: 18px;
+      max-width: 920px;
       width: 100%;
       margin: 0 auto;
+      scroll-behavior: smooth;
     }
 
     .welcome-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px;
-      line-height: 1.6;
+      background: linear-gradient(145deg, rgba(24, 29, 42, 0.9) 0%, rgba(16, 20, 30, 0.95) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 26px;
+      line-height: 1.65;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.35);
+      animation: fadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .welcome-card h3 {
-      font-size: 1.25rem;
+      font-size: 1.35rem;
       margin-bottom: 10px;
       color: #fff;
+      font-weight: 800;
+    }
+
+    .welcome-card p {
+      color: #cbd5e1;
+      font-size: 0.96rem;
     }
 
     .welcome-card ul {
-      margin-top: 12px;
-      padding-left: 20px;
+      margin-top: 14px;
+      padding-left: 0;
+      list-style: none;
       display: flex;
       flex-direction: column;
+      gap: 10px;
+      color: #e2e8f0;
+    }
+
+    .welcome-card li {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 0.92rem;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+
+    .welcome-card li:hover {
+      transform: translateX(4px);
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+
+    /* Quick Prompt Chips */
+    .quick-prompts {
+      margin-top: 16px;
+      display: flex;
+      flex-wrap: wrap;
       gap: 8px;
-      color: #d1d5db;
+    }
+
+    .quick-chip {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      color: #fde68a;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .quick-chip:hover {
+      background: rgba(245, 158, 11, 0.22);
+      transform: translateY(-2px);
+      color: #fff;
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     .message {
-      max-width: 85%;
-      padding: 14px 18px;
-      border-radius: 14px;
-      line-height: 1.55;
+      max-width: 86%;
+      padding: 15px 19px;
+      border-radius: 18px;
+      line-height: 1.6;
       font-size: 0.95rem;
       word-wrap: break-word;
+      animation: fadeSlideUp 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
     }
 
     .message.user {
@@ -293,11 +491,11 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: rgba(0, 0, 0, 0.25);
+      background: rgba(0, 0, 0, 0.28);
       padding: 5px 10px;
       border-radius: 8px;
       font-size: 0.82rem;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
       border: 1px solid rgba(255, 255, 255, 0.2);
     }
 
@@ -307,110 +505,142 @@
       border: 1px solid var(--border);
       color: var(--text-main);
       border-bottom-left-radius: 4px;
+      backdrop-filter: blur(10px);
     }
 
     .model-tag {
-      display: inline-block;
-      font-size: 0.72rem;
-      background: rgba(245, 158, 11, 0.15);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.73rem;
+      background: rgba(245, 158, 11, 0.14);
       color: #fbbf24;
-      padding: 2px 8px;
-      border-radius: 6px;
-      margin-bottom: 8px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 10px;
       font-weight: 600;
+      border: 1px solid rgba(245, 158, 11, 0.25);
+    }
+
+    .msg-body p {
+      margin-bottom: 10px;
+    }
+    .msg-body p:last-child {
+      margin-bottom: 0;
+    }
+    .msg-body ul, .msg-body ol {
+      padding-left: 22px;
+      margin-bottom: 10px;
     }
 
     .message.bot pre {
-      background: #0d0f14;
-      padding: 12px;
-      border-radius: 8px;
+      background: #0b0e14;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 14px;
+      border-radius: 12px;
       overflow-x: auto;
-      margin: 8px 0;
+      margin: 10px 0;
+      position: relative;
     }
 
     .message.bot code {
-      font-family: monospace;
+      font-family: 'Fira Code', 'JetBrains Mono', monospace;
       font-size: 0.88rem;
     }
 
-    .file-card {
-      margin-top: 12px;
-      background: #141720;
-      border: 1px solid var(--accent);
-      border-radius: 12px;
-      padding: 12px 14px;
-      display: flex;
+    /* Typing Indicator Animation */
+    .typing-dots {
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
+      gap: 5px;
+      padding: 4px 2px;
     }
 
-    .file-card-info {
+    .typing-dots span {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: bounceDot 1.2s infinite ease-in-out;
+    }
+
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounceDot {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+      40% { transform: scale(1.15); opacity: 1; }
+    }
+
+    /* Barra de Linguagens de Programacao & Exportacao */
+    .code-actions-bar {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 8px;
     }
 
-    .file-card-title {
-      font-weight: 700;
-      color: #fff;
-      font-size: 0.92rem;
-    }
-
-    .file-card-sub {
-      font-size: 0.78rem;
+    .code-actions-label {
+      font-size: 0.74rem;
       color: var(--text-muted);
+      font-weight: 600;
+      letter-spacing: 0.02em;
     }
 
-    .file-card-btn {
-      background: var(--accent);
-      color: #111827;
-      border: none;
-      padding: 8px 14px;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 0.84rem;
-      cursor: pointer;
-    }
-
-    .file-card-btn:hover {
-      background: var(--accent-hover);
-    }
-
-    .export-bar {
-      margin-top: 10px;
-      padding-top: 8px;
-      border-top: 1px solid var(--border);
+    .lang-buttons {
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
     }
 
-    .export-btn {
-      font-size: 0.75rem;
-      padding: 4px 8px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--bg-input);
-      color: var(--text-muted);
+    .lang-btn {
+      font-size: 0.77rem;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(15, 19, 29, 0.85);
+      color: #e2e8f0;
       cursor: pointer;
+      font-weight: 500;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
 
-    .export-btn:hover {
-      color: #fff;
+    .lang-btn:hover {
+      background: rgba(245, 158, 11, 0.18);
       border-color: var(--accent);
+      color: #fff;
+      transform: translateY(-2px);
+    }
+
+    .lang-btn.copy-btn {
+      background: rgba(59, 130, 246, 0.15);
+      border-color: rgba(59, 130, 246, 0.35);
+      color: #93c5fd;
+    }
+
+    .lang-btn.copy-btn:hover {
+      background: rgba(59, 130, 246, 0.28);
+      border-color: #60a5fa;
+      color: #fff;
     }
 
     /* Input Area */
     .input-wrapper {
-      background: var(--bg-card);
+      position: relative;
+      z-index: 10;
+      background: rgba(15, 18, 27, 0.85);
+      backdrop-filter: blur(16px);
       border-top: 1px solid var(--border);
-      padding: 12px 16px;
+      padding: 14px 18px;
     }
 
     .input-inner {
-      max-width: 900px;
+      max-width: 920px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
@@ -421,12 +651,14 @@
       display: none;
       align-items: center;
       gap: 8px;
-      background: var(--bg-input);
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
       padding: 6px 12px;
-      border-radius: 8px;
+      border-radius: 10px;
       font-size: 0.84rem;
       width: fit-content;
-      border: 1px solid var(--border);
+      animation: fadeSlideUp 0.25s ease;
     }
 
     #attachment-preview.active {
@@ -439,7 +671,8 @@
       color: var(--danger);
       cursor: pointer;
       font-weight: bold;
-      margin-left: 4px;
+      margin-left: 6px;
+      font-size: 0.95rem;
     }
 
     .input-row {
@@ -452,66 +685,77 @@
       background: var(--bg-input);
       border: 1px solid var(--border);
       color: var(--text-main);
-      width: 44px;
-      height: 44px;
-      border-radius: 10px;
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
       cursor: pointer;
       font-size: 1.2rem;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      transition: all 0.2s ease;
     }
 
     .attach-btn:hover {
       border-color: var(--accent);
+      transform: translateY(-1px);
+      background: rgba(45, 52, 72, 0.9);
     }
 
     textarea {
       flex: 1;
       background: var(--bg-input);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       color: #fff;
-      padding: 11px 14px;
+      padding: 12px 15px;
       font-size: 0.95rem;
       resize: none;
       max-height: 150px;
-      min-height: 44px;
+      min-height: 46px;
       outline: none;
-      line-height: 1.4;
+      line-height: 1.45;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
 
     textarea:focus {
       border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
     }
 
     .send-btn {
-      background: var(--accent);
-      color: #111827;
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: #090b10;
       border: none;
-      height: 44px;
-      padding: 0 18px;
-      border-radius: 10px;
-      font-weight: 700;
+      height: 46px;
+      padding: 0 20px;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 0.95rem;
       cursor: pointer;
       flex-shrink: 0;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 15px rgba(245, 158, 11, 0.28);
     }
 
     .send-btn:hover {
-      background: var(--accent-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.42);
     }
 
     .send-btn:disabled {
       opacity: 0.5;
       cursor: not-allowed;
+      transform: none;
     }
 
     /* Models List Modal */
     #models-modal {
       position: fixed;
       inset: 0;
-      background: rgba(10, 12, 18, 0.85);
+      background: rgba(6, 8, 13, 0.85);
+      backdrop-filter: blur(10px);
       display: none;
       align-items: center;
       justify-content: center;
@@ -527,39 +771,74 @@
       max-height: 260px;
       overflow-y: auto;
       text-align: left;
-      background: var(--bg-input);
-      padding: 12px;
-      border-radius: 10px;
-      margin: 14px 0;
+      background: rgba(15, 18, 26, 0.9);
+      border: 1px solid var(--border);
+      padding: 14px;
+      border-radius: 12px;
+      margin: 16px 0;
       font-size: 0.85rem;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(16, 185, 129, 0.95);
+      color: #052e16;
+      font-weight: 700;
+      font-size: 0.86rem;
+      padding: 9px 18px;
+      border-radius: 999px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 9999;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
     }
   </style>
 </head>
 <body>
+
+  <!-- Fundo Animado -->
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- Toast de Feedback -->
+  <div id="toast">✅ Pronto!</div>
 
   <!-- Modal de Conexao API Groq -->
   <div id="api-modal">
     <div class="modal-box">
       <img src="logo.png" alt="Potato AI Logo" class="modal-logo" onerror="this.style.display='none'" />
       <h1>Potato AI</h1>
-      <p>Cole sua chave da <strong>API do Groq</strong>. O sistema detecta automaticamente todos os modelos ativos na sua conta e escolhe o melhor para cada tarefa.</p>
+      <p>Seu assistente inteligente, rápido e pronto para qualquer lugar. Conecte sua chave da <strong>API do Groq</strong> para começar.</p>
       
       <div class="input-group">
-        <input type="password" id="groq-key-input" placeholder="Sua Chave API do Groq (gsk_...)" autocomplete="off" />
+        <input type="password" id="groq-key-input" placeholder="Cole sua Chave API do Groq (gsk_...)" autocomplete="off" />
       </div>
 
       <div class="routing-badge">
-        🧠 <strong>Roteamento Inteligente Ativo:</strong> escolhe sozinho o modelo ideal para texto, código, visão, documentos ou áudio.
+        ⚡ <strong>Roteamento Inteligente:</strong> seleciona automaticamente o modelo mais rápido e capaz para texto, programação, visão ou áudio.
       </div>
 
       <button type="button" id="connect-btn" class="btn-primary">Conectar ao Potato AI ✨</button>
       <div id="api-error"></div>
 
       <div class="modal-footer">
-        <span>🔒 Sua chave fica salva apenas no seu navegador (LocalStorage).</span>
+        <span>🔒 Sua chave fica salva apenas localmente no seu navegador.</span>
         <span>Crie sua chave gratuita em <a href="https://console.groq.com" target="_blank" rel="noopener">console.groq.com</a>.</span>
       </div>
     </div>
@@ -580,7 +859,10 @@
       <img src="logo.png" alt="Potato AI" onerror="this.style.display='none'" />
       <div class="brand-info">
         <h2>Potato AI</h2>
-        <div id="status-indicator" class="status-text waiting">Aguardando chave Groq...</div>
+        <div id="status-indicator" class="status-text waiting">
+          <span class="status-dot"></span>
+          <span id="status-label">Aguardando chave Groq...</span>
+        </div>
       </div>
     </div>
     <div class="header-actions">
@@ -593,13 +875,19 @@
   <!-- Area do Chat -->
   <main id="chat-container">
     <div class="welcome-card" id="welcome-box">
-      <h3>Olá! Eu sou o Potato AI 🥔✨</h3>
-      <p>Estou conectado à <strong>API do Groq</strong> com seleção automática de inteligência:</p>
+      <h3>E aí! Eu sou o Potato AI 🥔✨</h3>
+      <p>Leve, rápido e feito para rodar em qualquer dispositivo. Veja o que podemos fazer juntos:</p>
       <ul>
-        <li>🧠 <strong>Modelo Mais Apto no Momento:</strong> A cada mensagem, eu analiso o que você pediu (raciocínio complexo, programação, resposta rápida, visão de imagem ou transcrição de áudio) e seleciono automaticamente o melhor modelo disponível na sua conta Groq.</li>
-        <li>📎 <strong>Aceito qualquer arquivo:</strong> Imagens, Áudio/Vídeo, PDF, CSV, TXT, JSON, HTML e Códigos.</li>
-        <li>📄 <strong>Gero arquivos prontos:</strong> Peça um <strong>PDF</strong>, <strong>PowerPoint (.pptx)</strong>, <strong>Word</strong>, <strong>Excel</strong> ou <strong>TXT</strong> e baixe na hora!</li>
+        <li>⚡ <strong>Inteligência Adaptativa:</strong> Escolho automaticamente o melhor modelo da sua conta Groq para responder dúvidas, criar textos criativos ou resolver lógica pesada.</li>
+        <li>💻 <strong>Foco Total em Código & Texto:</strong> Peça scripts, APIs, sites ou textos e baixe direto em <strong>Python</strong>, <strong>JavaScript</strong>, <strong>Java</strong>, <strong>TypeScript</strong>, <strong>C++</strong>, <strong>HTML</strong>, <strong>SQL</strong> ou <strong>TXT</strong> com um clique!</li>
+        <li>📎 <strong>Leitura de Arquivos:</strong> Envie PDFs, códigos-fonte, textos, imagens ou áudios para eu analisar e resumir na hora.</li>
       </ul>
+      <div class="quick-prompts">
+        <button type="button" class="quick-chip" onclick="useQuickPrompt('Crie uma API REST simples em Python com FastAPI')">🐍 API em Python</button>
+        <button type="button" class="quick-chip" onclick="useQuickPrompt('Me explique como funciona async/await em JavaScript com exemplos')">☕ Async/Await em JS</button>
+        <button type="button" class="quick-chip" onclick="useQuickPrompt('Escreva uma classe Java orientada a objetos bem estruturada')">☕ Classe em Java</button>
+        <button type="button" class="quick-chip" onclick="useQuickPrompt('Me dê 5 ideias criativas de projetos para portfólio dev')">💡 Ideias de Projetos</button>
+      </div>
     </div>
   </main>
 
@@ -612,9 +900,9 @@
       </div>
       <div class="input-row">
         <input type="file" id="file-input" hidden />
-        <button type="button" id="attach-trigger" class="attach-btn" title="Anexar arquivo">📎</button>
-        <textarea id="user-input" rows="1" placeholder="Digite sua mensagem para o Potato AI..."></textarea>
-        <button type="button" id="send-btn" class="send-btn">Enviar</button>
+        <button type="button" id="attach-trigger" class="attach-btn" title="Anexar arquivo (PDF, Código, Texto, Imagem, Áudio)">📎</button>
+        <textarea id="user-input" rows="1" placeholder="Pergunte qualquer coisa ou peça um código ao Potato AI..."></textarea>
+        <button type="button" id="send-btn" class="send-btn">Enviar ✨</button>
       </div>
     </div>
   </div>
@@ -641,6 +929,7 @@
     const connectBtn = document.getElementById('connect-btn');
     const apiError = document.getElementById('api-error');
     const statusIndicator = document.getElementById('status-indicator');
+    const statusLabel = document.getElementById('status-label');
     const chatContainer = document.getElementById('chat-container');
     const userInput = document.getElementById('user-input');
     const sendBtn = document.getElementById('send-btn');
@@ -649,6 +938,19 @@
     const attachmentPreview = document.getElementById('attachment-preview');
     const attachmentName = document.getElementById('attachment-name');
     const removeAttachmentBtn = document.getElementById('remove-attachment');
+    const toastEl = document.getElementById('toast');
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      setTimeout(() => toastEl.classList.remove('show'), 2600);
+    }
+
+    window.useQuickPrompt = function(promptText) {
+      userInput.value = promptText;
+      userInput.focus();
+      sendMessage();
+    };
 
     window.addEventListener('DOMContentLoaded', () => {
       if (apiKey) {
@@ -694,8 +996,9 @@
         localStorage.setItem(STORAGE_KEY, apiKey);
 
         apiModal.classList.add('hidden');
-        statusIndicator.textContent = `● Conectado (${availableModels.length} modelos ativos)`;
+        statusLabel.textContent = `Conectado (${availableModels.length} modelos ativos)`;
         statusIndicator.classList.remove('waiting');
+        if (!silent) showToast('🥔 Potato AI conectado com sucesso!');
       } catch (err) {
         localStorage.removeItem(STORAGE_KEY);
         apiKey = '';
@@ -739,6 +1042,7 @@
       chatHistory = [];
       const messages = chatContainer.querySelectorAll('.message');
       messages.forEach(m => m.remove());
+      showToast('🧹 Conversa limpa!');
     });
 
     document.getElementById('btn-models').addEventListener('click', (e) => {
@@ -786,31 +1090,13 @@
         return hasChatModel('llama-3.3-70b-versatile') || hasChatModel('llama-3.1-8b-instant') || chatModels[0] || 'llama-3.3-70b-versatile';
       }
 
-      const isComplex = /código|code|python|javascript|html|css|sql|bug|erro|analis|expliq|resum|planilha|calcul|matemática|raciocínio|pdf|word|excel|powerpoint|apresentação|slide/.test(text) || promptText.length > 250;
+      const isComplex = /código|code|python|javascript|java|c\+\+|html|css|sql|typescript|rust|go|php|bug|erro|analis|expliq|resum|calcul|matemática|raciocínio/.test(text) || promptText.length > 220;
 
       if (isComplex) {
         return hasChatModel('llama-3.3-70b-versatile') || hasChatModel('llama-3.1-8b-instant') || chatModels[0] || 'llama-3.3-70b-versatile';
       }
 
       return hasChatModel('llama-3.1-8b-instant') || hasChatModel('llama-3.3-70b-versatile') || chatModels[0] || 'llama-3.1-8b-instant';
-    }
-
-    function detectRequestedFileFormat(text) {
-      const lower = text.toLowerCase();
-      const hasAction = /(gera|gerar|gere|cria|criar|crie|faz|fazer|faça|envia|enviar|envie|manda|mandar|mande|baixa|baixar|baixe|exporta|exportar|exporte|salva|salvar|salve|transforma|transformar|converte|converter|arquivo|documento|apresentação|slides|planilha)/.test(lower);
-      if (!hasAction) return null;
-
-      if (/\.pdf|pdf/.test(lower)) return 'pdf';
-      if (/\.pptx?|(powerpoint|pptx|ppt)/.test(lower)) return 'pptx';
-      if (/\.xlsx?|\.csv|(excel|xlsx|xls|planilha|csv)/.test(lower)) return 'xlsx';
-      if (/\.docx?|(word|docx|doc)/.test(lower)) return 'docx';
-      if (/\.txt|txt/.test(lower)) return 'txt';
-      if (/(apresentação|slides)/.test(lower)) return 'pptx';
-      return null;
-    }
-
-    function isPresentationContent(text) {
-      return /(slide\s*\d+|apresentação\s+de\s+slides|apresentação\s+em\s+pdf)/i.test(text);
     }
 
     // Manipulacao de Anexos
@@ -919,16 +1205,15 @@
       if (!text && !attachmentToSend) return;
 
       const selectedModel = chooseBestModel(text, attachmentToSend);
-      const requestedFormat = detectRequestedFileFormat(text);
 
       appendUserMessage(text, attachmentToSend ? attachmentToSend.name : null);
 
       clearAttachment();
       userInput.value = '';
-      userInput.style.height = '44px';
+      userInput.style.height = '46px';
       sendBtn.disabled = true;
 
-      const loadingMsg = appendMessage('bot', 'Analisando e gerando resposta completa...', selectedModel);
+      const loadingMsg = appendLoadingMessage(selectedModel);
 
       try {
         let replyText = '';
@@ -955,7 +1240,7 @@
               { role: 'user', content: `Transcrição do áudio (${attachmentToSend.name}):\n"${transcript}"\n\nPedido do usuário: ${text}` }
             ]);
             replyText = result.content;
-            await updateBotMessage(loadingMsg, replyText, result.usedModel, requestedFormat, text);
+            updateBotMessage(loadingMsg, replyText, result.usedModel);
             return;
           } else {
             replyText = `**Transcrição do Áudio (${attachmentToSend.name}):**\n\n${transcript}`;
@@ -972,7 +1257,7 @@
           ];
           const result = await callGroqChatWithFallback(selectedModel, messages);
           replyText = result.content;
-          await updateBotMessage(loadingMsg, replyText, result.usedModel, requestedFormat, text);
+          updateBotMessage(loadingMsg, replyText, result.usedModel);
           return;
         } else {
           let finalPrompt = text;
@@ -984,25 +1269,24 @@
           const result = await callGroqChatWithFallback(selectedModel, [
             {
               role: 'system',
-              content: 'Você é o Potato AI, um assistente inteligente e confiável que responde em português do Brasil. Regras importantes: 1) Nunca invente ou repita palavras em loop; escreva de forma natural, clara e bem revisada. 2) Quando o usuário pedir slides ou apresentação, organize cada slide claramente começando a linha com "## Slide 1 - Título", "## Slide 2 - Título", etc. 3) Nunca diga que não pode gerar arquivos, pois a interface converte automaticamente sua resposta no arquivo solicitado.'
+              content: 'Você é o Potato AI, um assistente inteligente, simpático, moderno e especialista em programação e conhecimento geral. Responda sempre em português do Brasil com clareza, boa formatação Markdown e blocos de código bem estruturados quando solicitado.'
             },
             ...chatHistory.slice(-6)
           ]);
           replyText = result.content;
-          await updateBotMessage(loadingMsg, replyText, result.usedModel, requestedFormat, text);
+          updateBotMessage(loadingMsg, replyText, result.usedModel);
           chatHistory.push({ role: 'assistant', content: replyText });
           return;
         }
 
-        await updateBotMessage(loadingMsg, replyText, selectedModel, requestedFormat, text);
+        updateBotMessage(loadingMsg, replyText, selectedModel);
       } catch (err) {
-        await updateBotMessage(loadingMsg, `❌ **Erro:** ${err.message}`, selectedModel, null, text);
+        updateBotMessage(loadingMsg, `❌ **Ops! Algo deu errado:** ${err.message}`, selectedModel);
       } finally {
         sendBtn.disabled = false;
       }
     }
 
-    // Detecta se o texto entrou em loop repetitivo (alucinacao de repeticao)
     function isRepetitiveLoop(text) {
       const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 15);
       if (lines.length < 6) return false;
@@ -1024,7 +1308,6 @@
 
       for (const model of fallbacks) {
         try {
-          // Chamada unica com limite alto e penalidade de repeticao (frequency_penalty)
           const resObj = await callGroqChat(model, messages, 3500);
           if (isRepetitiveLoop(resObj.content)) {
             throw new Error('Modelo entrou em repetição, trocando para modelo estável.');
@@ -1094,373 +1377,87 @@
       chatContainer.scrollTop = chatContainer.scrollHeight;
     }
 
-    function appendMessage(role, text, modelName = '') {
+    function appendLoadingMessage(modelName) {
       const div = document.createElement('div');
-      div.className = `message ${role}`;
-      if (role === 'bot') {
-        div.innerHTML = `<div class="model-tag">🧠 ${modelName}</div><div class="msg-body">${text}</div>`;
-      } else {
-        div.textContent = text;
-      }
+      div.className = 'message bot';
+      div.innerHTML = `
+        <div class="model-tag">🧠 ${modelName}</div>
+        <div class="typing-dots"><span></span><span></span><span></span></div>
+      `;
       chatContainer.appendChild(div);
       chatContainer.scrollTop = chatContainer.scrollHeight;
       return div;
     }
 
-    async function updateBotMessage(div, markdownText, modelName, autoFileFormat = null, originalPrompt = '') {
+    function updateBotMessage(div, markdownText, modelName) {
       const rendered = window.marked ? marked.parse(markdownText) : markdownText;
-      let fileCardHtml = '';
-
-      if (autoFileFormat) {
-        const labels = {
-          pdf: { title: 'potato-ai-apresentacao.pdf', sub: 'Arquivo PDF formatado pronto para download' },
-          xlsx: { title: 'potato-ai-planilha.xlsx', sub: 'Planilha Excel gerada com sucesso' },
-          docx: { title: 'potato-ai-documento.doc', sub: 'Documento Word gerado com sucesso' },
-          pptx: { title: 'potato-ai-apresentacao.pptx', sub: 'Slides PowerPoint (.pptx) com design profissional' },
-          txt: { title: 'potato-ai-arquivo.txt', sub: 'Arquivo de texto gerado com sucesso' }
-        };
-        const info = labels[autoFileFormat] || labels.pdf;
-        fileCardHtml = `
-          <div class="file-card">
-            <div class="file-card-info">
-              <span class="file-card-title">📁 ${info.title}</span>
-              <span class="file-card-sub">${info.sub}</span>
-            </div>
-            <button type="button" class="file-card-btn" onclick="downloadByFormat(this, '${autoFileFormat}')">⬇ Baixar Arquivo</button>
-          </div>
-        `;
-      }
 
       div.innerHTML = `
         <div class="model-tag">🧠 ${modelName}</div>
         <div class="msg-body">${rendered}</div>
-        ${fileCardHtml}
-        <div class="export-bar">
-          <button type="button" class="export-btn" onclick="downloadByFormat(this, 'pdf')">📄 PDF</button>
-          <button type="button" class="export-btn" onclick="downloadByFormat(this, 'pptx')">📽️ PowerPoint</button>
-          <button type="button" class="export-btn" onclick="downloadByFormat(this, 'docx')">📘 Word</button>
-          <button type="button" class="export-btn" onclick="downloadByFormat(this, 'xlsx')">📊 Excel</button>
-          <button type="button" class="export-btn" onclick="downloadByFormat(this, 'txt')">📝 TXT</button>
+        <div class="code-actions-bar">
+          <div class="code-actions-label">⚡ Ações de Código & Download:</div>
+          <div class="lang-buttons">
+            <button type="button" class="lang-btn copy-btn" onclick="copyMessageText(this)">📋 Copiar</button>
+            <button type="button" class="lang-btn" onclick="downloadAsCode(this, 'txt', 'Texto (.txt)')">📝 TXT</button>
+            <button type="button" class="lang-btn" onclick="downloadAsCode(this, 'py', 'Python')">🐍 Python</button>
+            <button type="button" class="lang-btn" onclick="downloadAsCode(this, 'js', 'JavaScript')">☕ JavaScript</button>
+            <button type="button" class="lang-btn" onclick="downloadAsCode(this, 'java', 'Java')">☕ Java</button>
+            <button type="button" class="lang-btn" onclick="downloadAsCode(this, 'ts', 'TypeScript')">🔷 TypeScript</button>
+            <button type="button" class="lang-btn" onclick="downloadAsCode(this, 'cpp', 'C++')">⚙️ C++</button>
+            <button type="button" class="lang-btn" onclick="downloadAsCode(this, 'html', 'HTML')">🌐 HTML</button>
+            <button type="button" class="lang-btn" onclick="downloadAsCode(this, 'sql', 'SQL')">🗄️ SQL</button>
+          </div>
         </div>
       `;
+
       div.dataset.rawText = markdownText;
-      div.dataset.promptText = originalPrompt;
-      chatContainer.scrollTop = chatContainer.scrollHeight;
 
-      if (autoFileFormat) {
-        await triggerDownloadFromRaw(markdownText, autoFileFormat, originalPrompt);
-      }
-    }
-
-    function parseSlidesFromMarkdown(raw) {
-      const cleanLines = raw.split('\n');
-      const slides = [];
-      let currentSlide = null;
-
-      for (let line of cleanLines) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-
-        const slideMatch = trimmed.match(/^(?:#{1,4}\s*)?(?:\*\*)?(Slide\s*\d+\s*[-–:]\s*.*?)(?:\*\*)?$/i);
-        if (slideMatch) {
-          if (currentSlide) slides.push(currentSlide);
-          const fullTitle = slideMatch[1].replace(/[*#]/g, '').trim();
-          currentSlide = { title: fullTitle, bullets: [] };
-          continue;
-        }
-
-        if (!currentSlide) {
-          if (/^(#{1,3}\s+)/.test(trimmed)) {
-            currentSlide = { title: trimmed.replace(/[*#]/g, '').trim(), bullets: [] };
-          }
-          continue;
-        }
-
-        let itemText = trimmed
-          .replace(/^[-*•◦]\s+/, '')
-          .replace(/\*\*/g, '')
-          .replace(/`/g, '')
-          .trim();
-
-        if (itemText && !/^formato:/i.test(itemText)) {
-          currentSlide.bullets.push(itemText);
-        }
-      }
-
-      if (currentSlide) slides.push(currentSlide);
-
-      if (slides.length === 0) {
-        const paragraphs = raw.split(/\n\n+/).filter(p => p.trim());
-        paragraphs.forEach((p, i) => {
-          const lines = p.split('\n').map(l => l.replace(/[*#-]/g, '').trim()).filter(Boolean);
-          slides.push({
-            title: lines[0] || `Seção ${i + 1}`,
-            bullets: lines.slice(1).length > 0 ? lines.slice(1) : [lines[0] || '']
-          });
+      if (window.hljs) {
+        div.querySelectorAll('pre code').forEach(block => {
+          hljs.highlightElement(block);
         });
       }
 
-      return slides;
+      chatContainer.scrollTop = chatContainer.scrollHeight;
     }
 
-    function generateSlideIllustrationBase64(slideTitle, topicContext, slideIndex) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 520;
-      canvas.height = 380;
-      const ctx = canvas.getContext('2d');
-
-      const palettes = [
-        { bg: '#1e293b', card: '#334155', accent: '#f59e0b', sub: '#38bdf8' },
-        { bg: '#1f2937', card: '#374151', accent: '#10b981', sub: '#fbbf24' },
-        { bg: '#18181b', card: '#27272a', accent: '#ec4899', sub: '#a855f7' },
-        { bg: '#0f172a', card: '#1e293b', accent: '#3b82f6', sub: '#22d3ee' }
-      ];
-      const pal = palettes[slideIndex % palettes.length];
-
-      const grad = ctx.createLinearGradient(0, 0, 520, 380);
-      grad.addColorStop(0, pal.bg);
-      grad.addColorStop(1, '#090d16');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 520, 380);
-
-      ctx.fillStyle = pal.accent + '22';
-      ctx.beginPath();
-      ctx.arc(430, 80, 110, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = pal.sub + '18';
-      ctx.beginPath();
-      ctx.arc(90, 310, 95, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = pal.card;
-      ctx.strokeStyle = pal.accent;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.roundRect(45, 55, 430, 270, 20);
-      ctx.fill();
-      ctx.stroke();
-
-      const bars = [120, 190, 150, 230, 175];
-      bars.forEach((h, i) => {
-        ctx.fillStyle = i % 2 === 0 ? pal.accent : pal.sub;
-        ctx.beginPath();
-        ctx.roundRect(95 + i * 68, 280 - h * 0.65, 42, h * 0.65, 8);
-        ctx.fill();
-      });
-
-      ctx.fillStyle = pal.accent;
-      ctx.beginPath();
-      ctx.roundRect(70, 75, 110, 30, 8);
-      ctx.fill();
-
-      ctx.fillStyle = '#111827';
-      ctx.font = 'bold 14px sans-serif';
-      ctx.fillText(`SLIDE 0${slideIndex + 1}`, 88, 95);
-
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 18px sans-serif';
-      const shortTitle = slideTitle.replace(/^Slide\s*\d+\s*[-–:]\s*/i, '').slice(0, 34);
-      ctx.fillText(shortTitle, 70, 132);
-
-      return canvas.toDataURL('image/png');
+    // Extrai apenas os blocos de codigo (para linguagens) ou texto limpo (para .txt)
+    function extractContentForDownload(raw, ext) {
+      if (ext === 'txt') {
+        return raw.replace(/[#*`]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+      }
+      const codeBlocks = [...raw.matchAll(/```[a-zA-Z0-9+#-]*\n([\s\S]*?)```/g)];
+      if (codeBlocks.length > 0) {
+        return codeBlocks.map(m => m[1].trim()).join('\n\n// ----------------------------\n\n');
+      }
+      return raw.trim();
     }
 
-    function cleanMarkdownForFile(raw) {
-      return raw
-        .replace(/[#*`]/g, '')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim();
-    }
-
-    window.downloadByFormat = async function(btn, format) {
-      const msgEl = btn.closest('.message');
-      const raw = msgEl.dataset.rawText || '';
-      const promptText = msgEl.dataset.promptText || '';
-      await triggerDownloadFromRaw(raw, format, promptText);
+    window.copyMessageText = async function(btn) {
+      const raw = btn.closest('.message').dataset.rawText || '';
+      const content = extractContentForDownload(raw, 'code');
+      try {
+        await navigator.clipboard.writeText(content);
+        showToast('📋 Copiado para a área de transferência!');
+      } catch (e) {
+        showToast('❌ Não foi possível copiar automaticamente.');
+      }
     };
 
-    async function triggerDownloadFromRaw(raw, format, promptText = '') {
-      const cleanText = cleanMarkdownForFile(raw);
-      const isSlides = isPresentationContent(raw) || /slide|apresentação/i.test(promptText);
-
-      if (format === 'txt') {
-        const blob = new Blob([cleanText], { type: 'text/plain;charset=utf-8' });
-        downloadBlob(blob, 'potato-ai-arquivo.txt');
-        return;
-      }
-
-      if (format === 'docx') {
-        const htmlBody = window.marked ? marked.parse(raw) : `<pre>${cleanText}</pre>`;
-        const docHtml = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'></head><body style="font-family: Calibri, Arial, sans-serif; line-height: 1.5;">${htmlBody}</body></html>`;
-        const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword' });
-        downloadBlob(blob, 'potato-ai-documento.doc');
-        return;
-      }
-
-      if (format === 'xlsx') {
-        if (window.XLSX) {
-          const rows = cleanText.split('\n').filter(l => l.trim()).map(line => {
-            if (line.includes('|')) {
-              return line.split('|').map(c => c.trim()).filter(Boolean);
-            }
-            return [line];
-          });
-          const wb = XLSX.utils.book_new();
-          const ws = XLSX.utils.aoa_to_sheet(rows);
-          XLSX.utils.book_append_sheet(wb, ws, 'Potato AI');
-          XLSX.writeFile(wb, 'potato-ai-planilha.xlsx');
-        }
-        return;
-      }
-
-      if (format === 'pptx') {
-        if (window.PptxGenJS) {
-          const pptx = new PptxGenJS();
-          pptx.layout = 'LAYOUT_16x9';
-          const slides = parseSlidesFromMarkdown(raw);
-
-          slides.forEach((s, idx) => {
-            const slide = pptx.addSlide();
-            const isCover = idx === 0;
-
-            slide.background = { color: isCover ? '0F172A' : '1E293B' };
-
-            slide.addShape(pptx.ShapeType.rect, {
-              x: 0, y: 0, w: 0.22, h: 5.625,
-              fill: { color: 'F59E0B' }
-            });
-
-            if (isCover) {
-              slide.addText(s.title.replace(/^Slide\s*\d+\s*[-–:]\s*/i, ''), {
-                x: 0.8, y: 1.3, w: 8.4, h: 1.2,
-                fontSize: 34, bold: true, color: 'F8FAFC', fontFace: 'Arial'
-              });
-
-              const subtitleText = s.bullets.join('\n');
-              slide.addText(subtitleText, {
-                x: 0.8, y: 2.7, w: 8.4, h: 2.0,
-                fontSize: 18, color: 'CBD5E1', fontFace: 'Arial', valign: 'top'
-              });
-            } else {
-              slide.addText(s.title, {
-                x: 0.6, y: 0.4, w: 8.8, h: 0.7,
-                fontSize: 24, bold: true, color: 'F59E0B', fontFace: 'Arial'
-              });
-
-              slide.addShape(pptx.ShapeType.rect, {
-                x: 0.6, y: 1.15, w: 8.8, h: 0.03,
-                fill: { color: '334155' }
-              });
-
-              const bulletItems = s.bullets.map(b => ({
-                text: b,
-                options: { bullet: true, breakLine: true, fontSize: 15, color: 'F1F5F9', paraSpaceAfter: 10 }
-              }));
-
-              slide.addText(bulletItems.length > 0 ? bulletItems : [{ text: s.title }], {
-                x: 0.6, y: 1.4, w: 5.1, h: 3.7,
-                fontFace: 'Arial', valign: 'top'
-              });
-
-              const imgData = generateSlideIllustrationBase64(s.title, promptText, idx);
-              slide.addImage({
-                data: imgData,
-                x: 5.9, y: 1.4, w: 3.5, h: 2.55
-              });
-            }
-
-            slide.addText(`Potato AI  |  Slide ${idx + 1} de ${slides.length}`, {
-              x: 0.6, y: 5.2, w: 8.8, h: 0.3,
-              fontSize: 10, color: '64748B', align: 'right'
-            });
-          });
-
-          await pptx.writeFile({ fileName: 'potato-ai-apresentacao.pptx' });
-        }
-        return;
-      }
-
-      if (window.jspdf) {
-        const { jsPDF } = window.jspdf;
-
-        if (isSlides) {
-          const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-          const pageW = doc.internal.pageSize.getWidth();
-          const pageH = doc.internal.pageSize.getHeight();
-          const slides = parseSlidesFromMarkdown(raw);
-
-          slides.forEach((s, idx) => {
-            if (idx > 0) doc.addPage();
-
-            doc.setFillColor(15, 23, 42);
-            doc.rect(0, 0, pageW, pageH, 'F');
-
-            doc.setFillColor(245, 158, 11);
-            doc.rect(0, 0, 6, pageH, 'F');
-
-            doc.setTextColor(245, 158, 11);
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(22);
-            const titleLines = doc.splitTextToSize(s.title, pageW - 28);
-            doc.text(titleLines, 16, 24);
-
-            doc.setDrawColor(51, 65, 85);
-            doc.setLineWidth(0.6);
-            doc.line(16, 36, pageW - 16, 36);
-
-            doc.setTextColor(241, 245, 249);
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(13);
-            let curY = 48;
-            const maxTextW = idx === 0 ? pageW - 32 : pageW - 135;
-
-            s.bullets.forEach(b => {
-              const wrapped = doc.splitTextToSize('• ' + b, maxTextW);
-              if (curY + wrapped.length * 7 < pageH - 20) {
-                doc.text(wrapped, 16, curY);
-                curY += wrapped.length * 7 + 4;
-              }
-            });
-
-            if (idx > 0) {
-              const imgData = generateSlideIllustrationBase64(s.title, promptText, idx);
-              doc.addImage(imgData, 'PNG', pageW - 112, 46, 96, 70);
-            }
-
-            doc.setTextColor(148, 163, 184);
-            doc.setFontSize(10);
-            doc.text(`Potato AI  |  Slide ${idx + 1} de ${slides.length}`, pageW - 55, pageH - 10);
-          });
-
-          doc.save('potato-ai-apresentacao.pdf');
-          return;
-        }
-
-        const doc = new jsPDF();
-        const pageHeight = doc.internal.pageSize.getHeight();
-        const lines = doc.splitTextToSize(cleanText, 180);
-        let y = 18;
-        lines.forEach(line => {
-          if (y > pageHeight - 18) {
-            doc.addPage();
-            y = 18;
-          }
-          doc.text(line, 15, y);
-          y += 7;
-        });
-        doc.save('potato-ai-documento.pdf');
-      }
-    }
-
-    function downloadBlob(blob, filename) {
+    window.downloadAsCode = function(btn, ext, langName) {
+      const raw = btn.closest('.message').dataset.rawText || '';
+      const content = extractContentForDownload(raw, ext);
+      const fileName = ext === 'txt' ? 'potato-ai-texto.txt' : `potato-ai-script.${ext}`;
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = filename;
+      a.download = fileName;
       a.click();
       URL.revokeObjectURL(url);
-    }
+      showToast(`✅ Arquivo ${langName} baixado!`);
+    };
   </script>
 </body>
 </html>
